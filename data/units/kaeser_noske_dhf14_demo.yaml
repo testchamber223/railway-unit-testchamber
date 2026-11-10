@@ -1,0 +1,25 @@
+# DEMO copy of the Kaeser-Noske DHF14-RVKE card: the datasheet values are kept
+# exactly; the gaps are filled with ASSUMED values (status assumption) so the
+# unit capacity test can run. The real card stays data/units/kaeser_noske_dhf14.yaml.
+unit_id: kaeser_noske_dhf14_demo
+name: Kaeser-Noske DHF14-RVKE (datasheet + ASSUMED gaps)
+notes: Public datasheet gives cooling capacity at 35 degC outside, heating capacity at -20 degC outside and supply airflow only.
+rated_total_cooling_capacity: {value: 4.0, unit: kW, source: 'Kaeser-Noske DHF14-RVKE datasheet, railway-news.com', page: 1, status: datasheet}
+rating_outdoor_dry_bulb: {value: 35, unit: degC, source: 'Kaeser-Noske DHF14-RVKE datasheet, railway-news.com', page: 1, status: datasheet}
+rating_indoor_dry_bulb: {value: 27, unit: degC, source: ASSUMED demo value (not on the datasheet), status: assumption}
+rating_reference: {value: coil_inlet, unit: '-', source: ASSUMED demo value (not on the datasheet), status: assumption}
+rating_indoor_wet_bulb: {value: 19, unit: degC, source: ASSUMED demo value (not on the datasheet), status: assumption}
+supply_airflow: {value: 700, unit: m3/h, source: 'Kaeser-Noske DHF14-RVKE datasheet, railway-news.com', page: 1, status: datasheet}
+fresh_airflow: {value: 100, unit: m3/h, source: ASSUMED demo value (not on the datasheet), status: assumption}
+fan_power: {value: 300, unit: W, source: ASSUMED demo value (not on the datasheet), status: assumption}
+fan_position: {value: draw-through, unit: '-', source: ASSUMED demo value (not on the datasheet), status: assumption}
+heating_capacity: {value: 4.5, unit: kW, source: 'Kaeser-Noske DHF14-RVKE datasheet, railway-news.com', page: 1, status: datasheet}
+heating_rating_outdoor_dry_bulb: {value: -20, unit: degC, source: 'Kaeser-Noske DHF14-RVKE datasheet, railway-news.com', page: 1, status: datasheet}
+refrigerant: {value: R134a, unit: '-', source: ASSUMED demo value (not on the datasheet), status: assumption}
+control_type: {value: on_off, unit: '-', source: ASSUMED demo value (not on the datasheet), status: assumption}
+control_sensor: {value: return_air, unit: '-', source: ASSUMED demo value, status: assumption}
+control_dead_band: {value: 1.0, unit: K, source: ASSUMED demo value, status: assumption}
+control_heating_dead_band: {value: 1.0, unit: K, source: ASSUMED demo value, status: assumption}
+control_neutral_zone: {value: 3.0, unit: K, source: ASSUMED demo value, status: assumption}
+rated_shr: {value: 0.75, unit: '-', source: ASSUMED demo value, status: assumption}
+rating_outdoor_rh: {value: 0.4, unit: '-', source: ASSUMED demo value (not on the datasheet), status: assumption}

@@ -161,8 +161,8 @@ def test_case0_compare_skips_while_results_are_missing(case0_copy):
 def test_case0_fluent_results_converge_at_second_order():
     """Real Fluent results (2 Nov 2026): every run converged with the hot and cold
     walls in balance, Nu decreases monotonically with refinement and the apparent
-    order is close to the formal order 2 of the schemes used. No benchmark value
-    is used here (E-117..E-120 still empty), so the comparison stays 'skipped'."""
+    order is close to the formal order 2 of the schemes used, and the
+    extrapolated Nu matches de Vahl Davis (1983) within the E-121 tolerance."""
     case = load_case("case0_devahldavis")
     for run in case.file.runs:
         for m in case.file.meshes:
@@ -176,18 +176,20 @@ def test_case0_fluent_results_converge_at_second_order():
         assert not rc.gci.oscillatory
         assert 1.8 < rc.gci.p < 2.1
         assert rc.gci.gci_fine < 0.01                   # discretisation band < 1 %
-        assert rc.status == "skipped" and "benchmark E-1" in rc.messages[-1]
+        # vs de Vahl Davis 1983, Table V (E-117..E-120), tolerance E-121
+        assert rc.status == "pass"
+        assert abs(rc.relative_difference) < 0.005          # observed: all within 0.25 %
 
 
 def test_case0_compare_with_manufactured_results(case0_copy):
     _manufacture_results(case0_copy)
     _edit(case0_copy, lambda d: d.update(status="done"))
-    # benchmarks still empty -> skipped with a clear message
+    # with the real benchmark rows filled, every run gets a verdict (not skipped)
     out = compare_case0(load_case(case0_copy))
     for rc in out:
         assert rc.gci.p == pytest.approx(2.0, abs=1e-6)
         assert rc.gci.f_extrapolated == pytest.approx(NU0[rc.run], rel=1e-9)
-        assert rc.status == "skipped" and "benchmark E-1" in rc.messages[-1]
+        assert rc.status in {"pass", "fail"}
     # stand-in benchmark 0.5 % above the manufactured value, tolerance 1 % -> pass
     bench = {"E-117": NU0["Ra1e3"] * 1.005, "E-118": NU0["Ra1e4"] * 1.005,
              "E-119": NU0["Ra1e5"] * 1.005, "E-120": NU0["Ra1e6"] * 1.005}

@@ -1,0 +1,32 @@
+# DEMO unit card -- a generic 40 kW roof-mounted unit sized for a full
+# 80-seat passenger coach. ALL values ASSUMED (typical of coach roof units);
+# NOT any real product. Used only to run the coach tests until EOG names the
+# unit for this coach. (The Kaeser-Noske DHF14, 4 kW, is far too small for a
+# full passenger coach.)
+
+unit_id: demo_roof_unit
+name: Demo 40 kW roof unit (ASSUMED values)
+notes: Typical intercity coach roof unit; every value is an assumption.
+
+rated_total_cooling_capacity: {value: 40,   unit: kW,   source: "ASSUMED: typical coach roof unit 35-45 kW", status: assumption}
+rating_outdoor_dry_bulb:      {value: 35,   unit: degC, source: "ASSUMED: common rating point", status: assumption}
+rating_indoor_dry_bulb:       {value: 27,   unit: degC, source: "ASSUMED: common rating point", status: assumption}
+rating_indoor_wet_bulb:       {value: 19,   unit: degC, source: "ASSUMED: common rating point", status: assumption}
+rating_reference:             {value: coil_inlet, unit: "-", source: "ASSUMED", status: assumption}
+rating_outdoor_rh:            {value: 0.40, unit: "-", source: "ASSUMED: outdoor RH at the rating point", status: assumption}
+rated_shr:                    {value: 0.75, unit: "-",  source: "ASSUMED: typical coil SHR", status: assumption}
+supply_airflow:               {value: 7500, unit: m3/h, source: "ASSUMED: ~190 m3/h per kW; 5000 m3/h gave a physically impossible (saturated) rated outlet", status: assumption}
+fresh_airflow:                {value: 1200, unit: m3/h, source: "ASSUMED: 80 seats x 15 m3/h (UIC 553, E-028)", status: assumption}
+fan_power:                    {value: 1.5,  unit: kW,   source: "ASSUMED: supply fan", status: assumption}
+fan_position:                 {value: draw-through, unit: "-", source: "ASSUMED", status: assumption}
+heating_capacity:             {value: 20,   unit: kW,   source: "ASSUMED: electric heater", status: assumption}
+refrigerant:                  {value: R407C, unit: "-", source: "ASSUMED: common in rail HVAC", status: assumption}
+control_type:              {value: staged, unit: "-", source: "ASSUMED: two compressors", status: assumption}
+control_sensor:            {value: return_air, unit: "-", source: "ASSUMED", status: assumption}
+control_stage_fractions:   {value: "0.5, 1.0", unit: "-", source: "ASSUMED: two equal compressors", status: assumption}
+control_dead_band:         {value: 1.0, unit: K, source: "ASSUMED", status: assumption}
+control_heating_dead_band: {value: 1.0, unit: K, source: "ASSUMED", status: assumption}
+control_neutral_zone:      {value: 3.0, unit: K, source: "ASSUMED", status: assumption}
+control_min_on_time:       {value: 180, unit: s, source: "ASSUMED: compressor protection", status: assumption}
+control_min_off_time:      {value: 180, unit: s, source: "ASSUMED: compressor protection", status: assumption}
+control_sample_period:     {value: 10,  unit: s, source: "ASSUMED", status: assumption}

@@ -1,0 +1,25 @@
+# COACH CARD TEMPLATE -- copy to data/coaches/<coach_id>.yaml and fill from
+# the coach datasheet / drawing. For every value give unit, source, page and
+# status (datasheet | standard | literature | assumption). Units accepted:
+# m, mm, cm, m2, W/m2K, W, kW, J/K, kJ/K, MJ/K, -, %.
+# Leave value empty if the datasheet does not give it; the software then lists
+# it as missing (or uses an assumption pack value, clearly labelled).
+
+coach_id: my_coach
+name: My coach
+notes: ""
+
+exterior_length:       {value: , unit: m,     source: "", page: "", status: assumption}   # outside length (solar areas)
+exterior_width:        {value: , unit: m,     source: "", page: "", status: assumption}
+exterior_height:       {value: , unit: m,     source: "", page: "", status: assumption}
+interior_length:       {value: , unit: m,     source: "", page: "", status: assumption}   # inside (air volume)
+interior_width:        {value: , unit: m,     source: "", page: "", status: assumption}
+interior_height:       {value: , unit: m,     source: "", page: "", status: assumption}
+envelope_area_Ae:      {value: , unit: m2,    source: "", page: "", status: assumption}   # outside developed surface incl. roof (UIC 553-1)
+k_value:               {value: , unit: W/m2K, source: "", page: "", status: assumption}   # UIC 553-1 k-value test result
+glazing_area_per_side: {value: , unit: m2,    source: "", page: "", status: assumption}
+seats:                 {value: , unit: "-",   source: "", page: "", status: assumption}
+heat_capacity:         {value: , unit: MJ/K,  source: "", page: "", status: assumption}   # air + interior mass
+equipment_load:        {value: , unit: kW,    source: "", page: "", status: assumption}   # lights, electronics
+glazing_g_value:       {value: , unit: "-",   source: "", page: "", status: assumption}   # solar transmittance of the glass
+solar_absorptance:     {value: , unit: "-",   source: "", page: "", status: assumption}   # paint colour

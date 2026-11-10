@@ -1,0 +1,21 @@
+# Metro (urban) car. TYPICAL values (approx.).
+type_id: metro_car
+name: Metro car
+category: urban_suburban
+standard_hint: EN 14750-1
+description: >-
+  City metro car: four wide doors per side, longitudinal benches, large
+  standing area, a stop every one or two minutes; door exchange and the
+  standing crowd dominate the load.
+body: {ext_length: 21.0, ext_width: 2.8, ext_height: 2.9, wall_thickness: 0.05, int_height: 2.1, end_thickness: 0.15}
+vestibule_length: 0.0
+doors: {per_side: 4, width: 1.3, height: 1.9, layout: even}
+windows: {pitch: 1.6, width: 1.2, sill: 0.85, height: 0.8, clearance: 0.2}
+seats: {layout: longitudinal, seat_width: 0.45, clearance: 0.25}
+passengers: {standing_density: 4, aisle_width: 0.6}
+units: {count: 2, length: 3.0, width: 2.0, end_offset: 3.5}
+duct: {type: ceiling_slots, outlet_height: 2.05, return_area: 0.3}
+basis:
+  doors: "four ~1.3 m doors per side, typical metro car"
+  passengers: "4 standing passengers / m2 design load (approx.; crush load is higher)"
+  units: "two roof units near the car ends, typical of metro cars"

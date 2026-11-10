@@ -1,0 +1,81 @@
+# DEMO ASSUMPTION PACK -- lets the whole test suite run before EOG's data and
+# the standard pages arrive. Every value is an ASSUMPTION with its basis; every
+# TestResult lists it as "ASSUMED (demo pack): <basis>". Results produced with
+# this pack are demonstration results, NOT test results for any real unit.
+#
+# Replace an entry by putting the real value into evidence/evidence.csv (or the
+# coach / unit card) and deleting the entry here. The coach geometry is NOT in
+# this pack: it comes from the coach card (data/coaches/*.yaml).
+#
+# "approx." marks numbers recalled from handbooks / typical practice that still
+# need a cited page before they leave the demo.
+
+name: demo pack
+description: >-
+  Stand-in values for the evidence rows the seven standard procedures need,
+  chosen as typical engineering values so the results are realistic in size.
+
+values:
+  # ---- passengers (UIC 553 gives 120 W/person total, E-025; split unknown) ----
+  E-026: {value: 70.0, basis: "sensible part of the UIC 553 total 120 W/person (E-025); seated adults ~70 W sensible (ASHRAE Fundamentals Ch.18 occupant table, approx.); confirm UIC 553 graph"}
+  E-027: {value: 50.0, basis: "latent part = 120 W total (E-025) - 70 W sensible (E-026); confirm UIC 553 graph"}
+
+  # ---- outside surface and solar properties -----------------------------------
+  E-029: {value: 17.0, basis: "outside film coefficient between still air (~8) and ASHRAE summer design (~23) W/m2K for moderate chamber air speed, approx.; confirm ASHRAE Ch.18"}
+  E-077: {value: 800.0, basis: "EN 13129 zone I solar assumed equal to UIC 553-1 zone I 40 degC case (E-013) until the EN 13129 page is read"}
+  E-078: {value: 700.0, basis: "EN 13129 zone II solar assumed equal to UIC 553-1 zone II (E-016) until the EN 13129 page is read"}
+  E-079: {value: 0.866, basis: "EN 13129 vertical-surface factor assumed equal to UIC 553-1 App. B cos 30 deg (E-021)"}
+
+  # ---- unit test room (EN 14511-3 / ASHRAE 37 style) --------------------------
+  E-052: {value: 0.3, basis: "indoor room dry-bulb mean deviation +/-0.3 K, typical of EN 14511-3 test tolerances (approx.)"}
+  E-053: {value: 0.03, basis: "indoor room RH tolerance +/-3 % RH, typical psychrometric-room control"}
+  E-054: {value: 0.3, basis: "outdoor room dry-bulb mean deviation +/-0.3 K, as E-052"}
+  E-055: {value: 0.03, basis: "outdoor room RH tolerance +/-3 % RH, as E-053"}
+  E-056: {value: 60000.0, basis: "indoor room conditioning capacity 60 kW, sized for units up to ~45 kW"}
+  E-057: {value: 60000.0, basis: "outdoor room conditioning capacity 60 kW, as E-056"}
+
+  # ---- vehicle chamber (full-coach climatic chamber) --------------------------
+  E-062: {value: 1.0, basis: "chamber air temperature control +/-1 K, typical full-coach climatic chamber; confirm with the lab EOG uses"}
+  E-063: {value: 0.05, basis: "chamber RH control +/-5 % RH, typical; confirm with the lab"}
+  E-064: {value: 150000.0, basis: "chamber heating capacity 150 kW, typical for a 28 m chamber; confirm with the lab"}
+  E-065: {value: 150000.0, basis: "chamber cooling capacity 150 kW, typical; confirm with the lab"}
+  E-066: {value: 10.0, basis: "chamber ramp limit 10 K/h, typical; confirm with the lab"}
+
+  # ---- pull-down and comfort criteria (EN 13129, to confirm) ------------------
+  E-068: {value: 27.0, basis: "pull-down target = upper edge of the EN 13129 comfort band 22-27 degC (E-024)"}
+  E-069: {value: 1.0, basis: "pull-down setpoint tolerance +/-1 K, typical tender specification"}
+  E-070: {value: 1.0, basis: "maximum pull-down time 1 h, typical tender specification (30-60 min); EN 13129 value to confirm"}
+  E-071: {value: 0.40, basis: "chamber RH 40 % for cooling tests, typical hot-climate test condition; EN 13129 value to confirm"}
+  E-072: {value: 1.0, basis: "stability window 1 h, typical steady-state test practice"}
+  E-073: {value: 0.2, basis: "steady when the cabin drifts less than 0.2 K/h, typical steady-state criterion"}
+  E-074: {value: 1.0, basis: "comfort measurement period 1 h, typical"}
+
+  # ---- unit capacity test (EN 14511-3, to confirm) ----------------------------
+  E-075: {value: 0.05, basis: "measured capacity within 5 % of the datasheet, typical manufacturer declaration tolerance"}
+  E-076: {value: 0.5, basis: "capacity measured over 30 min of steady operation, typical EN 14511-3 practice (approx.)"}
+
+  # ---- UIC 553-1 comfort test (to confirm) ------------------------------------
+  E-088: {value: 0.40, basis: "chamber RH 40 % for the UIC 553-1 comfort test, assumed as E-071"}
+  E-089: {value: 1.0, basis: "UIC 553-1 stability window 1 h, assumed as E-072"}
+  E-090: {value: 0.2, basis: "UIC 553-1 stability drift 0.2 K/h, assumed as E-073"}
+  E-091: {value: 1.0, basis: "UIC 553-1 measurement period 1 h, assumed as E-074"}
+  E-092: {value: 24.5, tolerance: 2.5, basis: "UIC 553-1 interior band assumed equal to the EN 13129 comfort band 22-27 degC (E-024)"}
+
+  # ---- virtual sensors (typical laboratory instruments) -----------------------
+  E-058: {value: 0.1, basis: "Pt100 class A probe with calibration, +/-0.1 K, typical lab instrument"}
+  E-059: {value: 0.02, basis: "capacitive RH sensor +/-2 % RH, typical"}
+  E-060: {value: 0.02, basis: "airflow nozzle measurement +/-2 %, typical"}
+  E-096: {value: 0.01, basis: "temperature logger resolution 0.01 K, typical"}
+  E-097: {value: 10.0, basis: "sheathed probe time constant ~10 s in moving air, typical"}
+  E-098: {value: 1.0, basis: "1 s sampling, typical data logger setting"}
+  E-099: {value: 0.001, basis: "RH resolution 0.1 % RH, typical"}
+  E-100: {value: 15.0, basis: "RH sensor time constant ~15 s, typical"}
+  E-101: {value: 1.0, basis: "1 s sampling, typical"}
+  E-102: {value: 0.2, basis: "chilled-mirror dew-point accuracy +/-0.2 K, typical"}
+  E-103: {value: 0.01, basis: "dew-point resolution 0.01 K, typical"}
+  E-104: {value: 30.0, basis: "chilled-mirror response ~30 s, typical"}
+  E-105: {value: 1.0, basis: "1 s sampling, typical"}
+  E-106: {value: 0.001, basis: "airflow resolution 0.1 %, typical"}
+  E-107: {value: 2.0, basis: "airflow measurement time constant ~2 s, typical"}
+  E-108: {value: 1.0, basis: "1 s sampling, typical"}
+  E-109: {value: 4, basis: "4 cabin probes for the controller's cabin mean, typical coach practice; confirm with EOG"}

@@ -33,3 +33,6 @@ Thumbs.db
 *.trn
 cleanup-fluent-*.bat
 _fluent_runs/
+
+# test-suite outputs (regenerate with python -m core.suite)
+results/

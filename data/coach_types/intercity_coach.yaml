@@ -1,0 +1,24 @@
+# Main-line intercity coach (open saloon, 2nd class). TYPICAL values for this
+# kind of coach (approx.), a starting point to replace with the real drawing.
+type_id: intercity_coach
+name: Intercity coach (main line)
+category: main_line
+standard_hint: EN 13129 / UIC 553
+description: >-
+  Long-distance coach: two end vestibules with one door per side each, a
+  2+2 seated saloon, few door openings; the sun and the passengers dominate
+  the cooling load.
+body: {ext_length: 26.1, ext_width: 2.825, ext_height: 3.0, wall_thickness: 0.06, int_height: 2.2, end_thickness: 0.2}
+vestibule_length: 2.0
+doors: {per_side: 2, width: 0.8, height: 1.9, layout: ends, end_offset: 1.0}
+windows: {pitch: 1.9, width: 1.4, sill: 0.8, height: 0.8, clearance: 0.25}
+seats: {layout: "transverse_2+2", pitch: 0.95, clearance: 0.2}
+passengers: {standing_density: 0, aisle_width: 0.6}
+units: {count: 1, length: 3.5, width: 2.2, end_offset: 4.0}
+duct: {type: ceiling_slots, outlet_height: 2.1, return_area: 0.3}
+basis:
+  body: "UIC-type coach body ~26.1 m x 2.825 m (approx.)"
+  doors: "one ~0.8 m door per side in each end vestibule, typical of UIC-type coaches"
+  seats: "2+2 seating at ~0.95 m pitch, typical 2nd class"
+  passengers: "main-line design load counts seated passengers only"
+  units: "one compact roof unit; real coaches often place it at one end"

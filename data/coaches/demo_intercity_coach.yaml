@@ -1,0 +1,25 @@
+# DEMO coach card -- typical UIC-type intercity passenger coach, ALL values
+# ASSUMED (status: assumption) until EOG sends the real coach datasheet.
+# Replace each value with the datasheet value and set status: datasheet,
+# source and page. Basis of each number in its source text.
+
+coach_id: demo_intercity_coach
+name: Demo intercity coach (ASSUMED values)
+notes: >-
+  Sized like a UIC-type 26.4 m intercity coach with 80 seats. Every number is
+  a typical value, not EOG data.
+
+exterior_length:  {value: 26.4,  unit: m, source: "ASSUMED: UIC-type coach length over buffers 26.4 m (approx.)", status: assumption}
+exterior_width:   {value: 2.825, unit: m, source: "ASSUMED: UIC-type coach body width 2.825 m (approx.)", status: assumption}
+exterior_height:  {value: 2.9,   unit: m, source: "ASSUMED: body height floor to roof ~2.9 m (approx.)", status: assumption}
+interior_length:  {value: 24.0,  unit: m, source: "ASSUMED: passenger area between vestibules", status: assumption}
+interior_width:   {value: 2.7,   unit: m, source: "ASSUMED: exterior width minus ~60 mm walls each side", status: assumption}
+interior_height:  {value: 2.2,   unit: m, source: "ASSUMED: floor to ceiling ~2.2 m", status: assumption}
+envelope_area_Ae: {value: 320,   unit: m2, source: "ASSUMED: box surface of the exterior dimensions = 318.7 m2, rounded", status: assumption}
+k_value:          {value: 1.2,   unit: W/m2K, source: "ASSUMED: placeholder E-002; modern coaches roughly 1.0-1.5 W/m2K (approx.)", status: assumption}
+glazing_area_per_side: {value: 12, unit: m2, source: "ASSUMED: ~10 windows of ~1.2 m2 per side", status: assumption}
+seats:            {value: 80,    unit: "-", source: "ASSUMED: typical 2nd-class intercity coach", status: assumption}
+heat_capacity:    {value: 5.0,   unit: MJ/K, source: "ASSUMED: ~10 t of participating interior mass x ~0.5 kJ/(kg K) + air", status: assumption}
+equipment_load:   {value: 2.0,   unit: kW, source: "ASSUMED: lighting and on-board electronics", status: assumption}
+glazing_g_value:  {value: 0.5,   unit: "-", source: "ASSUMED: tinted double glazing, typical g 0.4-0.6", status: assumption}
+solar_absorptance: {value: 0.6,  unit: "-", source: "ASSUMED: medium-coloured paint, typical 0.5-0.7", status: assumption}

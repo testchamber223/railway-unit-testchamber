@@ -480,10 +480,11 @@ iterations **and** the hot and cold wall heat rates balance within 1e-3.
 | 10⁶ | 9.4299 | 8.9809 | 8.8636 | 1.94 | 8.8221 | 0.585 % | 2.5e-7 |
 
 Monotone convergence and p ≈ 2 (the formal order of the schemes) show the
-mesh study behaves as theory predicts. **This is verification of the
-numerics only:** the comparison with de Vahl Davis (1983) needs E-117…E-120
-transcribed from the paper and the tolerance E-121 decided; until then
-`python -m validation.case0_compare` prints the table above and "skipped".
+mesh study behaves as theory predicts. **Benchmark comparison (4 Nov 2026):**
+against de Vahl Davis (1983), Table V p. 256 (E-117…E-120: 1.118, 2.243,
+4.519, 8.800) the extrapolated Nu differs by −0.02 %, +0.07 %, +0.04 % and
++0.25 %: **all four PASS** the 2 % tolerance (E-121, an assumption the team
+still has to confirm). Run `python -m validation.case0_compare` to reproduce.
 Lesson recorded: Fluent's face convention puts cell c0 on the LEFT of
 n0 → n1; the opposite order gives left-handed faces and negative volumes (the
 first pilot diverged that way; `tests/test_case0_mesh.py` now checks it).
@@ -588,6 +589,91 @@ and its own temperature and humidity.
 | Leave-one-out | max error < 0.15 K | 0.064 K |
 | Procedure outside the validity range gets a warning | — | pass |
 
+## Upload cards, assumption packs and the test suite (piece 9)
+
+**What the user gives:** a **coach card** (`data/coaches/<id>.yaml`, template
+`data/coaches/_template.yaml`) and a **unit card** (`data/units/<id>.yaml`),
+filled from the two datasheets. Every entry has value, unit, source, page and
+status (datasheet | standard | literature | assumption). The coach card is
+checked for convertible units (mm, kW, MJ/K accepted), plausible ranges (a
+width of 2700 m is refused as a typing error) and inside < outside dimensions.
+Each filled coach field is written over its evidence row (E-002, E-030, E-031,
+E-034..E-041, E-093..E-095) with a provenance label, so the physics code is
+unchanged and every result names the card and source it used.
+
+**Assumption packs** (`data/assumptions/*.yaml`, `core/assumptions.py`) fill
+evidence rows that are still empty, each with a written basis; they are applied
+as overrides labelled `ASSUMED (<pack>): <basis>` and never replace a sourced
+value. `evidence.csv` is never edited by a pack. Precedence:
+evidence.csv < pack < coach card.
+
+**Test suite** (`core/suite.py`):
+
+    python -m core.suite --coach demo_intercity_coach --unit demo_roof_unit --standards UIC EN --pack demo_pack
+
+runs the unit capacity test (EN 14511-3) plus every procedure of the chosen
+standards (UIC: k-value, comfort zone I and II; EN: pull-down, comfort zone I
+and II), each test following one standard only. Verdicts: PASS, FAIL,
+INVALID (criteria met but the virtual facility could not hold the conditions,
+e.g. chamber capacity E-065 exceeded) and NOT RUN (input missing or the model
+refused inconsistent data, with the reason). Results are saved to
+`results/<time>_<unit>/` (summary.txt, results.csv, one detail file per test)
+and always list every assumed input; with assumptions the summary states that
+the results are not certified.
+
+**First demonstration results (4 Nov 2026, demo coach + demo 40 kW unit, demo
+pack, ALL inputs assumed):** unit capacity PASS (39.2 kW at rating vs 40 kW
+card), k-value PASS (1.199 vs 1.2 W/m2K on the card), UIC zone I INVALID
+(cabin 24.7 degC in band, but the assumed 150 kW chamber is too small), pull-down
+FAIL (2.07 h vs 1 h assumed limit), EN zone I FAIL (cabin 28.8 degC at 45 degC
+outside), both zone II tests FAIL by over-cooling (19.9 degC) because the unit
+runs at fixed full load (see limitation 22). The Kaeser-Noske DHF14 (4 kW)
+passes its own capacity test but cannot cool an 80-seat coach (cabin
+55-66 degC): it is a much smaller unit.
+
+## Coach library and air distribution model (steps A and B)
+
+**Coach types** (`data/coach_types/*.yaml`, built by `core/coach_geometry.py`):
+intercity coach (EN 13129 / UIC 553), suburban EMU car and metro car
+(EN 14750-1). Each type is a recipe of typical values (body, doors, windows,
+seats, standing density, roof units, duct type); `build_coach()` places every
+door, window, seat group, outlet and return grille and derives the air
+volume, envelope area Ae, glazing area and design passengers from that one
+drawing, so they always agree. EOG designs units per coach type, so the
+types are generic, not specific vehicles; the coach designer screen lets
+the user change them and pass the result to the tests.
+
+**Air distribution** (`core/airflow.py`, screen *Air distribution*): a
+steady zonal model. The cabin is cut into cells about 1 m long, three
+across (left / aisle / right) and three high (floor 0-0.5 m, occupied
+0.5-1.7 m, upper). In every cell it solves the balance of air mass,
+sensible heat, moisture and CO2:
+
+- supply: each roof unit's air is split over its outlets with
+  `q_i ~ sqrt(1 - nu * d_i / d_max)` (outlets far from the unit get less;
+  nu = 0.30 slots, 0.05 perforated ceiling, 0.40 side nozzles), and each
+  jet delivers to the upper / occupied / floor layer in a fixed split
+  (cold air falls; `jet_reach`);
+- net air movement between cells: potential flow from the outlets to the
+  return grilles and leakage (exactly mass-conserving);
+- mixing between cells: proportional to the local supply (jet entrainment)
+  plus a background exchange, plus overturning where a lower cell is warmer
+  than the one above;
+- sources: envelope conduction spread by inside surface, sun on the roof and
+  sunny side (sol-air excess), sun through the glass, passengers in their
+  seats or on the free floor (70 W sensible, 50 W latent, 5.2e-6 m3/s CO2
+  each), equipment at the ceiling;
+- the units: one `DXUnit` per roof unit, fed by the air at its return
+  grille; supply state and cabin state are iterated to convergence. With a
+  setpoint, a common part load is found by bisection; if full load is not
+  enough the result is flagged *capacity limited*.
+
+Checks (tests/test_airflow.py): energy and air-mass residuals below 1e-9,
+left/right symmetry without sun, sunny side warmer, strong mixing tends to
+a uniform cabin, more passengers give more CO2, setpoint held by part load,
+capacity limit reported. The mixing and jet parameters are typical values
+until the Ansys coach-bay cases calibrate them (step F).
+
 ## Known limitations
 
 1. **No latent degradation**: moisture held on the wet coil is not
@@ -638,13 +724,27 @@ and its own temperature and humidity.
     to the full coach (zone shares, G_mix, supply and return distribution).
     The calibrated multi-zone parameters are only as good as that extension
     and are valid only inside the DOE bounding box.
-20. Only Case 0 (the benchmark) has CFD results; cases 1 and 2 are planned,
-    the Case 0 benchmark values (E-117…E-120) and tolerance (E-121) are still
-    open, and the multi-zone parameters have only been calibrated on
-    manufactured data.
+20. Only Case 0 (the benchmark) has CFD results, and it passes; cases 1 and 2
+    are planned, the 2 % tolerance (E-121) awaits team confirmation, and the
+    multi-zone parameters have only been calibrated on manufactured data.
 21. The multi-zone ROM is calibrated on steady, sensible-only zone
     temperatures (uniform humidity); dynamic and latent behaviour between
     zones is not calibrated.
+22. **Comfort and pull-down procedures run the unit at a fixed part load**
+    (full load); the thermostat built in piece 7 (core.control) is not yet
+    wired into the procedure runner, so a unit that would cycle down
+    over-cools the cabin in mild zones (zone II demo: 19.9 degC). Next step:
+    a `controlled` unit mode using the unit card's control_* fields and the
+    setpoint curve E-110..E-115.
+23. Demonstration results rely on the demo coach card, demo unit cards and
+    demo assumption pack: every value there is an assumption with a basis,
+    to be replaced by EOG data and the standard pages.
+24. The air distribution model is steady (doors closed, constant conditions)
+    and has no air speeds: draught at a seat needs CFD. Its mixing and jet
+    parameters are typical values, so differences between designs are more
+    reliable than absolute temperatures until the Ansys calibration.
+25. Coach types are generic typical vehicles, not EOG drawings; replace the
+    type values with real drawings when available.
 
 ## Open evidence items
 
@@ -671,7 +771,11 @@ and control type) are reported by `UnitCard.report()`.
 | E-093 | Reference coach exterior length (solar areas) | *empty* | assumption | - | value missing; to confirm |
 | E-094 | Reference coach exterior width (solar areas) | *empty* | assumption | - | value missing; to confirm |
 | E-095 | Reference coach exterior height (solar areas) | *empty* | assumption | - | value missing; to confirm |
-| E-121 | Case 0 acceptance tolerance on average Nusselt number (relative) | *empty* | assumption | - | tolerance to decide; Case 0 comparison skips until set |
+| E-117 | de Vahl Davis benchmark: average Nusselt number, Ra = 1e3 | 1.118 | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / Table V, p. 256 | value from Table V (Nu-bar), cross-checked in later papers; confirm on the printed page |
+| E-118 | de Vahl Davis benchmark: average Nusselt number, Ra = 1e4 | 2.243 | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / Table V, p. 256 | value from Table V (Nu-bar), cross-checked in later papers; confirm on the printed page |
+| E-119 | de Vahl Davis benchmark: average Nusselt number, Ra = 1e5 | 4.519 | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / Table V, p. 256 | value from Table V (Nu-bar), cross-checked in later papers; confirm on the printed page |
+| E-120 | de Vahl Davis benchmark: average Nusselt number, Ra = 1e6 | 8.800 | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / Table V, p. 256 | value from Table V (Nu-bar), cross-checked in later papers; confirm on the printed page |
+| E-121 | Case 0 acceptance tolerance on average Nusselt number (relative) | 0.02 | assumption | - | set to 2 % on 4 Nov 2026; team to confirm |
 
 **EOG (supplier / product data)**
 
@@ -789,10 +893,6 @@ and control type) are reported by `UnitCard.report()`.
 | E-114 | Setpoint curve point 3: outside temperature | *empty* | assumption | EN 13129:2016 / to confirm | setpoint-curve point; believed 22 + 0.25 (T_out - 19); MUST be confirmed |
 | E-115 | Setpoint curve point 3: cabin setpoint | *empty* | assumption | EN 13129:2016 / to confirm | setpoint-curve point; believed 22 + 0.25 (T_out - 19); MUST be confirmed |
 | E-116 | GCI safety factor Fs (three-grid study) | 1.25 | literature | Celik et al. 2008, J. Fluids Eng. 130(7), 078001 (Procedure for estimation and reporting of uncertainty due to discretization in CFD applications) / page to confirm | clause to confirm |
-| E-117 | de Vahl Davis benchmark: average Nusselt number, Ra = 1e3 | *empty* | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / page to confirm | value empty: transcribe from de Vahl Davis 1983 (page to confirm) |
-| E-118 | de Vahl Davis benchmark: average Nusselt number, Ra = 1e4 | *empty* | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / page to confirm | value empty: transcribe from de Vahl Davis 1983 (page to confirm) |
-| E-119 | de Vahl Davis benchmark: average Nusselt number, Ra = 1e5 | *empty* | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / page to confirm | value empty: transcribe from de Vahl Davis 1983 (page to confirm) |
-| E-120 | de Vahl Davis benchmark: average Nusselt number, Ra = 1e6 | *empty* | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / page to confirm | value empty: transcribe from de Vahl Davis 1983 (page to confirm) |
 | E-123 | Boussinesq validity limit on beta * delta T | 0.1 | assumption | - | rule of thumb 0.1 from the brief; stricter criteria exist - confirm |
 | E-124 | UIC 553-1 interior measuring point positions along the coach | *empty* | assumption | UIC 553-1, 2nd ed. 2005 / 7.2.2 / App. C (to confirm) | positions to find in UIC 553-1; uic_mean is NaN until set |
 | E-125 | de Vahl Davis benchmark Prandtl number | 0.71 | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / page to confirm | clause to confirm |

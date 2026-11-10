@@ -1,0 +1,21 @@
+# Suburban / regional multiple-unit car. TYPICAL values (approx.).
+type_id: suburban_emu_car
+name: Suburban multiple-unit car
+category: urban_suburban
+standard_hint: EN 14750-1
+description: >-
+  Commuter car: three wide doors per side, 2+2 seats with standing room in
+  the aisle and door areas, frequent stops; door openings and standing
+  passengers add a large share of the load.
+body: {ext_length: 24.0, ext_width: 2.85, ext_height: 3.0, wall_thickness: 0.05, int_height: 2.15, end_thickness: 0.15}
+vestibule_length: 0.0
+doors: {per_side: 3, width: 1.2, height: 1.9, layout: even}
+windows: {pitch: 1.8, width: 1.3, sill: 0.8, height: 0.85, clearance: 0.25}
+seats: {layout: "transverse_2+2", pitch: 0.85, clearance: 0.6}
+passengers: {standing_density: 3, aisle_width: 0.6}
+units: {count: 2, length: 3.0, width: 2.0, end_offset: 4.0}
+duct: {type: perforated_ceiling, outlet_height: 2.15, return_area: 0.3}
+basis:
+  doors: "three ~1.2 m doors per side, typical commuter car"
+  passengers: "3 standing passengers / m2 design load (approx.; EN 14750 load to confirm)"
+  duct: "perforated ceiling plenum, common in newer commuter stock"
