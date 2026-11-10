@@ -637,7 +637,8 @@ passes its own capacity test but cannot cool an 80-seat coach (cabin
 intercity coach (EN 13129 / UIC 553), suburban EMU car and metro car
 (EN 14750-1). Each type is a recipe of typical values (body, doors, windows,
 seats, standing density, roof units, duct type); `build_coach()` places every
-door, window, seat group, outlet and return grille and derives the air
+door, window, seat group, outlet (segments of about 1 m covering the whole
+interior) and return grille and derives the air
 volume, envelope area Ae, glazing area and design passengers from that one
 drawing, so they always agree. EOG designs units per coach type, so the
 types are generic, not specific vehicles; the coach designer screen lets
@@ -673,6 +674,37 @@ left/right symmetry without sun, sunny side warmer, strong mixing tends to
 a uniform cabin, more passengers give more CO2, setpoint held by part load,
 capacity limit reported. The mixing and jet parameters are typical values
 until the Ansys coach-bay cases calibrate them (step F).
+
+## Doors, station stops and the thermostat over time (step C)
+
+`core/transient.py`, screen *Doors and station stops*, scenarios in
+`data/scenarios/*.yaml` (single door opening, metro peak hour, suburban
+outbound, intercity station stop; every timing is labelled ASSUMED with its
+basis until the operator's timetable is available).
+
+- Same cells, air movement, mixing and sources as the steady model; the run
+  starts from the steady solution at the setpoint with the doors closed.
+- Heat storage: the air of each cell plus a lumped interior mass node per
+  cell (seats, panels, body), coupled by h = 8 W/(m2 K) over 1.5 x the
+  envelope inside surface; total 0.2 MJ/K per metre of body (assumptions).
+- Door opening: two-way exchange through a large vertical opening,
+  Q = (Cd/3) W sqrt(g H^3 |dT| / T) each way (Brown & Solvason 1962,
+  Cd = 0.6), driven by the cabin air around the door and spread over the
+  cells within about 2 m of it (gravity current; assumption to calibrate).
+- Passengers change linearly while the doors are open (boarding and
+  alighting); sources are recomputed.
+- Thermostat: `core.control.Controller` from the unit card's control_*
+  fields, reading the return-air cell of its unit (or the cabin mean);
+  "off" = fan only. The supply temperature follows a capacity change with a
+  60 s lag (assumption).
+- Implicit Euler, dt = 2 s; the sensible energy balance of every step is
+  exact and checked over the run (tests/test_transient.py: residual
+  < 1e-9, no-event run stays at the steady state, hand-calculated door flow,
+  longer dwell and both sides let in more heat, staged control only uses
+  its stage capacities).
+- Outputs: probes (door zone, mid-car, return air), unit capacity, coil and
+  door heat, CO2, per-stop rise and recovery time, and frames every 5 s for
+  the animation (step E uses the same frames in 3D).
 
 ## Known limitations
 
@@ -745,6 +777,10 @@ until the Ansys coach-bay cases calibrate them (step F).
     reliable than absolute temperatures until the Ansys calibration.
 25. Coach types are generic typical vehicles, not EOG drawings; replace the
     type values with real drawings when available.
+26. The door model has no platform wind, train pressure or passenger
+    pumping, so real door exchange can be higher; the door spread, interior
+    mass and coil lag are typical values to calibrate (Ansys door case,
+    pull-down test).
 
 ## Open evidence items
 

@@ -1,0 +1,15 @@
+# Intercity station call: long dwell, doors open on the platform side.
+name: Intercity, long station stop (3 min)
+description: >
+  Intercity coach cruising, then a 3 min station stop with the doors open on
+  one side while passengers board; the coach fills from 70 % to 100 %.
+basis: >
+  ASSUMED: main-line dwell 2-5 min. Outside 40 degC / 40 % RH, sun 800 W/m2.
+coach_type: intercity_coach
+duration_s: 2400
+dt_s: 2
+outside: {T_out: 40.0, RH_out: 0.40, solar: 800, sunny_side: left}
+setpoint: 26.0
+initial_occupancy: 0.7
+stops:
+  - {t: 600, dwell: 180, side: right, occupancy_after: 1.0}

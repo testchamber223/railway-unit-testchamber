@@ -391,8 +391,9 @@ def build_coach(p: CoachTypeParams) -> CoachGeometry:
     # air distribution: outlets along the conditioned length, each fed by the nearest unit
     dp = p.duct
     z = dp.outlet_height
-    seg = 1.0                                       # 1 m outlet segments
-    xs = [xi0 + i * seg for i in range(int(iL // seg))]
+    n_seg = max(1, round(iL / 1.0))                 # about 1 m outlet segments,
+    seg = iL / n_seg                                # covering the whole interior
+    xs = [xi0 + i * seg for i in range(n_seg)]
     outlets = []
 
     def feeder(x: float) -> str:

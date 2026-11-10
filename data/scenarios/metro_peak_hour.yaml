@@ -1,0 +1,16 @@
+# Peak-hour metro service: frequent short stops, full car, passengers turning over.
+name: Metro, peak hour (stop every 2 min)
+description: >
+  Full metro car, a station every 2 minutes, doors open 30 s on the platform
+  side. Passengers alighting and boarding keep the car full.
+basis: >
+  ASSUMED typical urban metro: 1.5-2.5 min between stations, 20-40 s dwell
+  (to replace with the operator's timetable). Outside 40 degC / 40 % RH, sun
+  800 W/m2 (summer design, same as the steady screen).
+coach_type: metro_car
+duration_s: 1500
+dt_s: 2
+outside: {T_out: 40.0, RH_out: 0.40, solar: 800, sunny_side: left}
+setpoint: 26.0
+initial_occupancy: 1.0
+pattern: {first: 120, every: 120, dwell: 30, side: right, occupancy_after: [1.0]}

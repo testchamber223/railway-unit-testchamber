@@ -1,0 +1,14 @@
+# One door opening on a pre-cooled coach: the basic door experiment.
+name: Single door opening (60 s)
+description: >
+  Coach held at the setpoint, doors closed. At t = 5 min one side's doors open
+  for 60 s, then close; watch the hot air come in and the unit pull back.
+basis: "Test definition of this project (not from a standard)."
+coach_type: suburban_emu_car
+duration_s: 1200
+dt_s: 2
+outside: {T_out: 40.0, RH_out: 0.40, solar: 800, sunny_side: left}
+setpoint: 26.0
+initial_occupancy: 1.0
+stops:
+  - {t: 300, dwell: 60, side: right}

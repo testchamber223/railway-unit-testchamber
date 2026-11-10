@@ -1,0 +1,21 @@
+# Evening outbound suburban run: the car empties stop by stop.
+name: Suburban, emptying outbound (stop every 4 min)
+description: >
+  Suburban EMU leaving the city: a station every 4 minutes, doors open 45 s,
+  doors alternate sides, the car empties from full (with standees) to a third.
+basis: >
+  ASSUMED typical suburban service: 3-5 min between stations, 30-60 s dwell
+  (to replace with the operator's timetable). Outside 40 degC / 40 % RH.
+coach_type: suburban_emu_car
+duration_s: 1800
+dt_s: 2
+outside: {T_out: 40.0, RH_out: 0.40, solar: 800, sunny_side: left}
+setpoint: 26.0
+initial_occupancy: 1.0
+stops:
+  - {t: 180,  dwell: 45, side: right, occupancy_after: 0.85}
+  - {t: 420,  dwell: 45, side: left,  occupancy_after: 0.70}
+  - {t: 660,  dwell: 45, side: right, occupancy_after: 0.60}
+  - {t: 900,  dwell: 45, side: left,  occupancy_after: 0.50}
+  - {t: 1140, dwell: 45, side: right, occupancy_after: 0.40}
+  - {t: 1380, dwell: 45, side: left,  occupancy_after: 0.33}

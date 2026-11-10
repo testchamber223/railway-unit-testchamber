@@ -282,16 +282,9 @@ def net_flows(grid: Grid, q: np.ndarray, edges) -> np.ndarray:
 # heat, moisture and CO2 sources per cell
 # --------------------------------------------------------------------------
 
-def _sources(g: CoachGeometry, grid: Grid, c: Conditions):
-    """(UA per cell [W/K], constant heat per cell [W], water [kg/s], CO2 [m3/s])."""
-    n = grid.n
-    UA = np.zeros(n)
-    Q = np.zeros(n)
-    water = np.zeros(n)
-    co2 = np.zeros(n)
-    # inside surface areas of boundary cells
-    area = np.zeros(n)
-    sunny = 0 if c.sunny_side == "left" else 2
+def _surface_area(grid: Grid) -> np.ndarray:
+    """Inside envelope surface (walls, roof, floor, ends) touching each cell [m2]."""
+    area = np.zeros(grid.n)
     for i in range(grid.nx):
         for j in range(3):
             for k in range(3):
@@ -304,6 +297,18 @@ def _sources(g: CoachGeometry, grid: Grid, c: Conditions):
                     area[a] += grid.dx * grid.widths[j]                  # floor
                 if i in (0, grid.nx - 1):
                     area[a] += grid.widths[j] * grid.heights[k]          # end wall
+    return area
+
+
+def _sources(g: CoachGeometry, grid: Grid, c: Conditions):
+    """(UA per cell [W/K], constant heat per cell [W], water [kg/s], CO2 [m3/s])."""
+    n = grid.n
+    UA = np.zeros(n)
+    Q = np.zeros(n)
+    water = np.zeros(n)
+    co2 = np.zeros(n)
+    area = _surface_area(grid)
+    sunny = 0 if c.sunny_side == "left" else 2
     UA[:] = c.k_value * g.envelope_area_Ae * area / area.sum()
 
     # sun on the opaque body (sol-air excess): roof + sunny side minus its glass/doors
@@ -388,10 +393,57 @@ def _transport_matrix(grid: Grid, edges, flows, G, outflow_extra):
     return M
 
 
-def solve(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
-          part_load: float = 1.0, params: AirModelParams | None = None,
-          tol: float = 1e-7, max_iter: int = 200) -> AirflowResult:
-    """Steady state at a fixed compressor part load (same for all units)."""
+@dataclass
+class CabinModel:
+    """Everything about the cell network that does not change while it runs."""
+
+    g: CoachGeometry
+    c: Conditions
+    params: AirModelParams
+    grid: Grid
+    edges: list
+    flows: np.ndarray             # net flow on each edge [kg/s], a -> b positive
+    G: np.ndarray                 # mixing conductance on each edge [kg/s]
+    vol: np.ndarray               # cell volumes [m3]
+    area: np.ndarray              # inside surface area of each cell [m2]
+    ret: np.ndarray               # return-grille outflow per cell [kg/s]
+    exfil: np.ndarray             # leakage outflow per cell [kg/s]
+    ret_cell: dict[str, int]
+    unit_maps: dict[str, np.ndarray]   # supply per cell from each unit [kg/s]
+    per_outlet: list
+    m_sup: dict[str, float]
+    m_fr: dict[str, float]
+    W_out: float
+    mass_residual: float
+
+    def sources(self, c: Conditions):
+        """(UA, Q0, latent W, CO2, people per cell) for conditions c."""
+        return _sources(self.g, self.grid, c)
+
+    def transport(self, G_extra: np.ndarray | None = None) -> np.ndarray:
+        G = self.G if G_extra is None else self.G + G_extra
+        return _transport_matrix(self.grid, self.edges, self.flows, G, self.ret + self.exfil)
+
+    def buoyancy(self, T: np.ndarray) -> np.ndarray:
+        """Extra mixing where a lower cell is warmer than the one above (overturning)."""
+        out = np.zeros(len(self.G))
+        if self.params.c_buoyancy <= 0:
+            return out
+        grid = self.grid
+        for e, (a, b, A, _d, kind) in enumerate(self.edges):
+            if kind != "z":
+                continue
+            lo, hi = (a, b) if a % 3 < b % 3 else (b, a)
+            dT = T[lo] - T[hi]
+            if dT > 0:
+                h = 0.5 * (grid.heights[lo % 3] + grid.heights[hi % 3])
+                u_b = self.params.c_buoyancy * np.sqrt(9.81 * dT / (T[lo] + 273.15) * h)
+                out[e] = self.params.rho * u_b * A
+        return out
+
+
+def build_model(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
+                params: AirModelParams | None = None) -> CabinModel:
     params = params or AirModelParams()
     if set(units) != {u.name for u in g.units}:
         raise ValueError(f"need one DXUnit per roof unit {[u.name for u in g.units]}")
@@ -415,7 +467,6 @@ def solve(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
         ret[ret_cell[u.name]] += m_sup[u.name] - m_fr[u.name]
     q = s - ret - exfil                     # net flow each cell must pass on to its neighbours
     flows = net_flows(grid, q, edges)       # sum of flows out of each cell = q
-    # mass check: inflow + supply = outflow + return + exfil in every cell
     div = np.zeros(n)
     for (a, b, *_), f in zip(edges, flows):
         div[a] += f
@@ -436,38 +487,35 @@ def solve(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
             G.append(g0 + params.c_lateral * s_sec[i] / 3)
         else:
             G.append(g0)
-    G = np.array(G)
-
-    UA, Q0, lat_W, co2_src, _ = _sources(g, grid, c)
-    M = _transport_matrix(grid, edges, flows, G, ret + exfil)
-
     unit_maps = {u.name: _supply_map(g, grid, {x: (m_sup[x] if x == u.name else 0.0)
                                                for x in units}, params)[0] for u in g.units}
-    # initial supply state
+    area = _surface_area(grid)
+    return CabinModel(g, c, params, grid, edges, flows, np.array(G), vol, area, ret, exfil,
+                      ret_cell, unit_maps, per_outlet, m_sup, m_fr, W_out, mass_res)
+
+
+def solve(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
+          part_load: float = 1.0, params: AirModelParams | None = None,
+          tol: float = 1e-7, max_iter: int = 200) -> AirflowResult:
+    """Steady state at a fixed compressor part load (same for all units)."""
+    m = build_model(g, units, c, params)
+    grid, n, W_out = m.grid, m.grid.n, m.W_out
+    UA, Q0, lat_W, co2_src, _ = m.sources(c)
     Ts = {name: 14.0 for name in units}
     Ws = {name: W_out * 0.8 for name in units}
     Cs = {name: c.co2_out_ppm + 400 for name in units}
     T = np.full(n, 25.0)
     W = np.full(n, W_out)
     unit_states = {}
-    z_edges = [(e, a, b, A) for e, (a, b, A, d, kind) in enumerate(edges) if kind == "z"]
-    G_b = np.zeros(len(G))
+    G_b = np.zeros(len(m.G))
+    fog = False
     for it in range(1, max_iter + 1):
         T_old = T.copy()
-        if params.c_buoyancy > 0:      # unstable layering (warm under cool) overturns
-            new_b = np.zeros(len(G))
-            for e, a, b, A in z_edges:
-                lo, hi = (a, b) if a % 3 < b % 3 else (b, a)
-                dT = T[lo] - T[hi]
-                if dT > 0:
-                    h = 0.5 * (grid.heights[lo % 3] + grid.heights[hi % 3])
-                    u_b = params.c_buoyancy * np.sqrt(9.81 * dT / (T[lo] + 273.15) * h)
-                    new_b[e] = params.rho * u_b * A
-            G_b = 0.5 * (G_b + new_b)
-            M = _transport_matrix(grid, edges, flows, G + G_b, ret + exfil)
-        sup_T = sum(unit_maps[x] * Ts[x] for x in units)
-        sup_W = sum(unit_maps[x] * Ws[x] for x in units)
-        sup_C = sum(unit_maps[x] * Cs[x] for x in units)
+        G_b = 0.5 * (G_b + m.buoyancy(T))       # unstable layering (warm under cool) overturns
+        M = m.transport(G_b)
+        sup_T = sum(m.unit_maps[x] * Ts[x] for x in units)
+        sup_W = sum(m.unit_maps[x] * Ws[x] for x in units)
+        sup_C = sum(m.unit_maps[x] * Cs[x] for x in units)
         cp = 1006.0 + 1860.0 * float(W.mean())
         T = np.linalg.solve(M + np.diag(UA / cp), sup_T + (Q0 + UA * c.T_out) / cp)
         W = np.linalg.solve(M, sup_W + lat_W / (2501e3 + 1860.0 * T))
@@ -479,14 +527,14 @@ def solve(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
         C = np.linalg.solve(M, sup_C + co2_src * 1e6 * rho)
         new_T, new_W, new_C = {}, {}, {}
         for u in g.units:
-            rc = ret_cell[u.name]
+            rc = m.ret_cell[u.name]
             res = units[u.name].operate(T[rc], W[rc], c.T_out, W_out, c.T_out, "cooling",
                                         part_load)
-            frac = m_fr[u.name] / m_sup[u.name]
+            frac = m.m_fr[u.name] / m.m_sup[u.name]
             new_T[u.name], new_W[u.name] = res.supply.T_C, res.supply.W
             new_C[u.name] = frac * c.co2_out_ppm + (1 - frac) * C[rc]
             unit_states[u.name] = UnitState(u.name, part_load, res.supply.T_C, res.supply.W,
-                                            T[rc], W[rc], m_sup[u.name], m_fr[u.name],
+                                            T[rc], W[rc], m.m_sup[u.name], m.m_fr[u.name],
                                             res.coil.Q_total_W if res.coil else 0.0,
                                             res.coil.Q_sensible_W if res.coil else 0.0)
         change = max(abs(new_T[x] - Ts[x]) for x in units) + float(np.abs(T - T_old).max())
@@ -502,7 +550,7 @@ def solve(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
     # global energy balance of the cell model (sensible, with the cp it was solved with)
     gains = float(np.sum(Q0 + UA * (c.T_out - T)))
     supply_in = float(np.sum(sup_T)) * cp
-    leaving = float(np.sum((ret + exfil) * T)) * cp
+    leaving = float(np.sum((m.ret + m.exfil) * T)) * cp
     energy_res = abs(gains + supply_in - leaving) / max(abs(gains), 1.0)
     warnings: list[str] = []
     if fog:
@@ -511,8 +559,9 @@ def solve(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
     return AirflowResult(
         geometry=g, conditions=c, dx=grid.dx,
         T=T.reshape(grid.nx, 3, 3), W=W.reshape(grid.nx, 3, 3), co2=C.reshape(grid.nx, 3, 3),
-        outlet_flow=per_outlet, units=list(unit_states.values()),
-        energy_residual=energy_res, mass_residual=mass_res, iterations=it, warnings=warnings)
+        outlet_flow=m.per_outlet, units=list(unit_states.values()),
+        energy_residual=energy_res, mass_residual=m.mass_residual, iterations=it,
+        warnings=warnings)
 
 
 def solve_setpoint(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
