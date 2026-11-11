@@ -87,8 +87,9 @@ def test_reported_means_and_spread():
 
 
 def test_measuring_points_come_from_evidence_e124():
-    with pytest.raises(MissingEvidenceError, match="E-124"):
-        MultiZoneCoach.measuring_points_from_evidence()
+    # UIC 553-1 App. C: passenger area in three equal parts, a point at the centre of each
+    assert MultiZoneCoach.measuring_points_from_evidence() == pytest.approx((1 / 6, 0.5, 5 / 6),
+                                                                            abs=1e-4)
     reg = Registry().with_overrides({"E-124": "0.25, 0.5, 0.75"}, label="verification-only")
     assert MultiZoneCoach.measuring_points_from_evidence(reg) == (0.25, 0.5, 0.75)
 

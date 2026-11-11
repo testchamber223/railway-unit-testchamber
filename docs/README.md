@@ -551,7 +551,7 @@ and its own temperature and humidity.
   single-zone pull-down within 0.01 K (0.0002 K achieved). Pieces 3–7 remain
   the reference.
 - *Outputs:* per-zone T / W / RH, capacity-weighted mean, the mean at the
-  UIC 553-1 measuring points (E-124, empty, so NaN until set), spread
+  UIC 553-1 measuring points (E-124: centres of the three equal parts), spread
   (max − min) and front-to-back difference.
 - *Steady state:* `steady_state` solves the same balances for the steady case,
   and a test checks it against a 40 h dynamic run.
@@ -706,6 +706,27 @@ basis until the operator's timetable is available).
   door heat, CO2, per-stop rise and recovery time, and frames every 5 s for
   the animation (step E uses the same frames in 3D).
 
+## Virtual sensors (step D)
+
+`core/probes.py`, screen *Sensors*. Layout `uic553_1`, from UIC 553-1 2nd ed.
+(Oct 2005), checked in a public copy whose figures are not legible:
+
+| Group | Where | Evidence |
+|---|---|---|
+| C, mean room temperature | centre of each third of the passenger area, on the diagonal (left, aisle, right), at 1.1 m and 1.7 m; Tim = mean of the 1.1 m points | App. C p. 28, 7.2.2; E-124 (Fig. 3 reading, to confirm), E-012, E-126 |
+| V, vestibules | on the door axis, 0.5 m from each door, 1.1 m | App. C; E-127 |
+| D, comfort seats | window seat next to the entrance and near the saloon centre: ankle 0.1, abdomen 0.6, head 1.1 m, plus a 1.7 m point | App. D p. 29, App. E; ISO 7726 heights E-128..E-130 |
+| S, standing passenger | aisle, 1 m from mid-car: 0.1, 1.1, 1.7 m (our addition for urban cars) | ISO 7726, E-128, E-131 |
+| U, unit sensor | return grille of each unit (or cabin mean) | unit card control_sensor |
+| OUT | 0.1 m outside the side wall | 7.2.3 p. 12, E-132 |
+
+Not placed: App. G (three most unfavourable seats by air velocity, E-133)
+needs air speeds (CFD). EN 13129 and EN 14750-1 layouts and comfort limits
+wait for the standard text. A sensor reads the cell model linearly along the
+coach and between layer centres in height (0.25 m, 1.1 m, upper centre);
+outputs: Tim, spread of the 1.1 m points, head minus ankle, unit sensor minus
+Tim, and the same sensors over a time run (tests/test_probes.py).
+
 ## Known limitations
 
 1. **No latent degradation**: moisture held on the wet coil is not
@@ -781,6 +802,10 @@ basis until the operator's timetable is available).
     pumping, so real door exchange can be higher; the door spread, interior
     mass and coil lag are typical values to calibrate (Ansys door case,
     pull-down test).
+27. Sensor placement follows UIC 553-1 as read from a text copy without its
+    figures (diagonal, seat symbols to confirm); EN 13129 / EN 14750-1 layouts and
+    comfort limits are not in yet; vertical differences come from the three-layer
+    model.
 
 ## Open evidence items
 
@@ -876,7 +901,7 @@ and control type) are reported by `UnitCard.report()`.
 | E-009 | k-test temperature difference (inside - outside) | 25 +/- 5 K | standard | UIC 553-1, 2nd ed. 2005 / 7.2.3 | check against the PDF |
 | E-010 | k-test outside (chamber) temperature | 5 +/- 2 degC | standard | UIC 553-1, 2nd ed. 2005 / 7.2.3 / Table 117 | DISCREPANCY: +/-5 K (text) vs. +/-2 K (Table 117); +/-2 K used |
 | E-011 | k-test steady-state window | 3 h | standard | UIC 553-1, 2nd ed. 2005 / 7.2.3 | check against the PDF |
-| E-012 | Interior temperature measuring height | 1.1 m | standard | UIC 553-1, 2nd ed. 2005 / 7.2.2 / App. C | check against the PDF |
+| E-012 | Interior temperature measuring height | 1.1 m | standard | UIC 553-1, 2nd ed. 2005 / 7.2.2 / App. C, p. 28 | checked in a public copy of the 2nd ed. (Oct 2005) |
 | E-013 | Solar intensity, Zone I, 40 degC case | 800 W/m2 | standard | UIC 553-1, 2nd ed. 2005 / 5.4.4 | check against the PDF |
 | E-014 | Solar intensity, Zone I, 28 degC case | 600 W/m2 | standard | UIC 553-1, 2nd ed. 2005 / 5.4.4 | check against the PDF |
 | E-015 | Solar intensity, Zone I, 22 degC case | 500 W/m2 | standard | UIC 553-1, 2nd ed. 2005 / 5.4.4 | check against the PDF |
@@ -930,5 +955,10 @@ and control type) are reported by `UnitCard.report()`.
 | E-115 | Setpoint curve point 3: cabin setpoint | *empty* | assumption | EN 13129:2016 / to confirm | setpoint-curve point; believed 22 + 0.25 (T_out - 19); MUST be confirmed |
 | E-116 | GCI safety factor Fs (three-grid study) | 1.25 | literature | Celik et al. 2008, J. Fluids Eng. 130(7), 078001 (Procedure for estimation and reporting of uncertainty due to discretization in CFD applications) / page to confirm | clause to confirm |
 | E-123 | Boussinesq validity limit on beta * delta T | 0.1 | assumption | - | rule of thumb 0.1 from the brief; stricter criteria exist - confirm |
-| E-124 | UIC 553-1 interior measuring point positions along the coach | *empty* | assumption | UIC 553-1, 2nd ed. 2005 / 7.2.2 / App. C (to confirm) | positions to find in UIC 553-1; uic_mean is NaN until set |
+| E-124 | UIC 553-1 interior measuring point positions along the coach | 0.1667, 0.5, 0.8333 | standard | UIC 553-1, 2nd ed. 2005 / App. C Fig. 3, p. 28 | centre of each third of the passenger area is our reading of Fig. 3 (not legible in the text copy) - confirm |
+| E-126 | Upper interior measuring height | 1.7 m | standard | UIC 553-1, 2nd ed. 2005 / App. C, p. 28 | which points use 1.7 m is shown in Fig. 3 - confirm |
+| E-128 | Ankle measuring height | 0.1 m | literature | ISO 7726:1998 (via Hodder, REHVA Journal) | confirm against the ISO 7726 table itself |
+| E-129 | Abdomen measuring height, seated | 0.6 m | literature | ISO 7726:1998 (via Hodder, REHVA Journal) | confirm against the ISO 7726 table itself |
+| E-130 | Head measuring height, seated | 1.1 m | literature | ISO 7726:1998 (via Hodder, REHVA Journal) | confirm against the ISO 7726 table itself |
+| E-131 | Head measuring height, standing | 1.7 m | literature | ISO 7726:1998 (via Hodder, REHVA Journal) | confirm against the ISO 7726 table itself |
 | E-125 | de Vahl Davis benchmark Prandtl number | 0.71 | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / page to confirm | clause to confirm |

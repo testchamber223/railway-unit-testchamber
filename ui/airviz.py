@@ -65,8 +65,42 @@ def _colorbar(q: str, x: float, y: float, w: float, rng=None) -> str:
     return "".join(out)
 
 
+GROUP_COLOUR = {"C": "#111827", "V": "#6d28d9", "D": "#be185d", "S": "#0f766e",
+                "U": "#b45309", "SUP": "#1d4ed8", "OUT": "#6b7280"}
+
+
+def probe_label(p) -> str:
+    """Short map label: C1, D2, S, U1, V1L, OUT."""
+    if p.group == "C":
+        return p.name[:-1]
+    if p.group == "U":
+        return "U" + (p.name[-1] if p.name[-1].isdigit() else "")
+    return p.name.split("-")[0]
+
+
+def _markers(probes, X, Yf, plan: bool) -> list[str]:
+    """Sensor markers: a dot per probe, one label per group member."""
+    out, seen = [], set()
+    for p in probes:
+        if p.group == "SUP" or (p.group == "OUT" and not plan):
+            continue
+        cx, cy = X(p.x), Yf(p)
+        col = GROUP_COLOUR.get(p.group, "#111827")
+        out.append(f"<circle cx='{cx:.1f}' cy='{cy:.1f}' r='4.5' fill='{col}' stroke='white' "
+                   f"stroke-width='1.5'><title>{escape(p.name)}: {escape(p.purpose)} "
+                   f"[{escape(', '.join(p.evidence))}]</title></circle>")
+        label = probe_label(p)
+        if label in seen:
+            continue
+        seen.add(label)
+        out.append(f"<text x='{cx + 6:.1f}' y='{cy - 6:.1f}' font-size='11' font-weight='700' "
+                   f"fill='{col}' stroke='white' stroke-width='2.5' paint-order='stroke' "
+                   f"{FONT}>{escape(label)}</text>")
+    return out
+
+
 def plan_map(r: AirflowResult, q: str = "T", layer: int = 1, width_px: float = 1100,
-             rng: tuple[float, float] | None = None) -> str:
+             rng: tuple[float, float] | None = None, probes=None) -> str:
     """Plan view coloured by one layer of the cell grid (+ doors, windows, units)."""
     g = r.geometry
     m, top = 40.0, 34.0
@@ -108,6 +142,7 @@ def plan_map(r: AirflowResult, q: str = "T", layer: int = 1, width_px: float = 1
         sy = top - 12 if r.conditions.sunny_side == "left" else top + W * s + 18
         out.append(f"<text x='{X(g.ext_length / 2)}' y='{sy}' text-anchor='middle' "
                    f"font-size='12' fill='#b45309' {FONT}>☀ sun on this side</text>")
+    out.extend(_markers(probes or [], X, lambda p: Y(p.y), plan=True))
     bottom = top + W * s
     out.append(_colorbar(q, X(g.ext_length) - 330, bottom + 30, 320, rng))
     out.append(f"<text x='{m}' y='{bottom + 40}' font-size='12' fill='#374151' {FONT}>"
@@ -118,7 +153,7 @@ def plan_map(r: AirflowResult, q: str = "T", layer: int = 1, width_px: float = 1
 
 
 def side_map(r: AirflowResult, q: str = "T", width_px: float = 1100,
-             rng: tuple[float, float] | None = None) -> str:
+             rng: tuple[float, float] | None = None, probes=None) -> str:
     """Longitudinal section: the three layers along the coach (mean over the width)."""
     g = r.geometry
     m, top = 40.0, 30.0
@@ -162,6 +197,7 @@ def side_map(r: AirflowResult, q: str = "T", width_px: float = 1100,
         if d.side == "left":
             out.append(f"<rect x='{X(d.x0)}' y='{Z(0) + 2}' width='{d.width * s}' height='5' "
                        f"fill='#f2b36b'/>")
+    out.extend(_markers(probes or [], X, lambda p: Z(p.z), plan=False))
     bottom = Z(0) + 10
     out.append(_colorbar(q, X(g.ext_length) - 330, bottom + 22, 320, rng))
     out.append(f"<text x='{m}' y='{bottom + 32}' font-size='12' fill='#374151' {FONT}>"

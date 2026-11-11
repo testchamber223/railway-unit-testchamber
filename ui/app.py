@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:          # so "import core..." works under streaml
 
 import streamlit as st  # noqa: E402
 
-from ui.views import airflow_view, designer, inputs, results, stops_view  # noqa: E402
+from ui.views import airflow_view, designer, inputs, results, sensors_view, stops_view  # noqa: E402,E501
 
 st.set_page_config(page_title="Railway HVAC virtual test", page_icon="🚆", layout="wide")
 
@@ -29,6 +29,7 @@ pages = {
                        url_path="airflow"),
     "stops": st.Page(stops_view.render, title="Doors and station stops", icon="🚪",
                      url_path="stops"),
+    "sensors": st.Page(sensors_view.render, title="Sensors", icon="📍", url_path="sensors"),
     "inputs": st.Page(inputs.render, title="Run a virtual test", icon="🧪",
                       url_path="run", default=True),
     "results": st.Page(results.render, title="Test results", icon="📋", url_path="results"),
@@ -40,7 +41,7 @@ with st.sidebar:
     st.caption("Senior design project for EOG International. Every number is traced "
                "to a standard, a datasheet or a labelled assumption.")
     st.divider()
-    st.caption("Coming next: sensors · 3D view with airflow animation · Ansys "
-               "calibration · engineering report")
+    st.caption("Coming next: 3D view with airflow animation · Ansys calibration · "
+               "engineering report")
 
 st.navigation(list(pages.values())).run()
