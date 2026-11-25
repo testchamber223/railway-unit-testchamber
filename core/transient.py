@@ -244,6 +244,7 @@ class Frame:
     co2: np.ndarray          # [nx, 3, 3] ppm
     doors: Side | None
     occupancy: float
+    door_Q: tuple[float, ...] = ()   # exchange through each door (g.doors order), m3/s each way
 
 
 @dataclass
@@ -258,6 +259,11 @@ class TransientResult:
     energy_residual: float               # |sum of step balances| / sum |gains|
     probe_cells: dict[str, tuple[int, int, int]]
     warnings: list[str] = field(default_factory=list)
+    model: CabinModel | None = None          # the cell network the run used
+    mixing_G: np.ndarray | None = None       # mixing conductance used (model G + overturning)
+    rho: float = 1.18                        # air density used [kg/m3]
+    door_cells: list = field(default_factory=list)   # per door: [(cell, weight)]
+    dyn: DynParams | None = None                 # dynamic parameters the run used
 
     def recovery_times(self, band_K: float = 0.5) -> list[float | None]:
         """Per stop: time after the doors close until the occupied mean is back
@@ -276,16 +282,42 @@ class TransientResult:
             out.append(float(self.t[back[0]] - close) if back else None)
         return out
 
+    def stop_windows(self, after_s: float = 120.0) -> list[tuple[int, int]]:
+        """Per stop: sample indices (i0, i1), both inclusive, that belong to it.
+
+        From the sample just before the doors open until `after_s` after they
+        close -- but never into the next stop's door opening. (Without that
+        cut, stops every 2 min with 30 s dwell took the NEXT stop's peak as
+        their own: the metro peak hour showed +2.8 K for stop 1 whose own rise
+        is +2.2 K.)"""
+        t, out = self.t, []
+        for n, s in enumerate(self.stops):
+            i0 = max(0, int(np.searchsorted(t, s.t)) - 1)
+            end = s.t + s.dwell + after_s
+            if n + 1 < len(self.stops):
+                end = min(end, self.stops[n + 1].t)
+            i1 = int(np.searchsorted(t, end)) - 1      # last sample before `end`
+            out.append((i0, int(min(max(i1, i0), len(t) - 1))))
+        return out
+
+    def stop_rises(self) -> list[dict[str, float]]:
+        """Per stop: occupied mean just before the doors open, its peak within
+        the stop's own window (stop_windows), the rise and when it peaked."""
+        occ = self.series["occupied mean [degC]"]
+        rows = []
+        for i0, i1 in self.stop_windows():
+            seg = occ[i0:i1 + 1]
+            k = int(np.argmax(seg))
+            rows.append({"before [degC]": float(occ[i0]), "peak [degC]": float(seg[k]),
+                         "rise [K]": float(seg[k] - occ[i0]), "peak at [s]": float(self.t[i0 + k])})
+        return rows
+
     def metrics(self) -> dict[str, float | None]:
         s, t = self.series, self.t
         occ = s["occupied mean [degC]"]
         sp = self.scenario.setpoint
         dt = np.diff(t, append=t[-1] + (t[1] - t[0] if len(t) > 1 else 0))
-        rises = []
-        for st in self.stops:
-            i0 = max(0, int(np.searchsorted(t, st.t)) - 1)
-            i1 = int(np.searchsorted(t, st.t + st.dwell + 120))
-            rises.append(float(occ[i0:i1 + 1].max() - occ[i0]))
+        rises = [r["rise [K]"] for r in self.stop_rises()]
         rec = [r for r in self.recovery_times() if r is not None]
         n_rec_missing = sum(r is None for r in self.recovery_times())
         load_cols = [k for k in s if k.startswith("part load")]
@@ -432,8 +464,10 @@ def simulate(g: CoachGeometry, units: dict[str, DXUnit], sc: Scenario,
 
     record(0, 0.0, occupancy_at(sc, 0.0), doors_open_at(sc, 0.0))
     frames.append(Frame(0.0, T.reshape(grid.nx, 3, 3).copy(), C.reshape(grid.nx, 3, 3).copy(),
-                        doors_open_at(sc, 0.0), occupancy_at(sc, 0.0)))
+                        doors_open_at(sc, 0.0), occupancy_at(sc, 0.0),
+                        tuple(0.0 for _ in g.doors)))
     next_frame = frame_every_s
+    door_Q = [0.0] * len(g.doors)
 
     for step in range(steps):
         t = step * dt
@@ -462,6 +496,7 @@ def simulate(g: CoachGeometry, units: dict[str, DXUnit], sc: Scenario,
 
         # ---- door exchange (kg/s per cell, each way) ------------------------
         e = np.zeros(n)
+        door_Q = [0.0] * len(g.doors)
         if side is not None:
             for d_idx, (d_side, cells) in enumerate(door_cells):
                 if side != "both" and d_side != side:
@@ -470,6 +505,7 @@ def simulate(g: CoachGeometry, units: dict[str, DXUnit], sc: Scenario,
                 T_in = sum(T[a] * wgt for a, wgt in cells)
                 Q = door_exchange_m3_s(d.width, d.height, o.T_out - T_in,
                                        0.5 * (o.T_out + T_in), dyn.door_cd)
+                door_Q[d_idx] = Q
                 for a, wgt in cells:
                     e[a] += rho * Q * wgt
 
@@ -509,12 +545,15 @@ def simulate(g: CoachGeometry, units: dict[str, DXUnit], sc: Scenario,
         t1 = (step + 1) * dt
         record(step + 1, t1, occupancy_at(sc, t1), doors_open_at(sc, t1))
         if t1 >= next_frame - 1e-9:
+            open_now = doors_open_at(sc, t1)
             frames.append(Frame(t1, T.reshape(grid.nx, 3, 3).copy(),
-                                C.reshape(grid.nx, 3, 3).copy(), doors_open_at(sc, t1),
-                                occupancy_at(sc, t1)))
+                                C.reshape(grid.nx, 3, 3).copy(), open_now,
+                                occupancy_at(sc, t1),
+                                tuple(door_Q) if open_now else tuple(0.0 for _ in g.doors)))
             next_frame += frame_every_s
 
     return TransientResult(
         geometry=g, scenario=sc, dx=grid.dx, t=t_arr, series=rec, frames=frames,
         stops=stops, energy_residual=bal_sum / max(gain_abs, 1.0),
-        probe_cells=probes, warnings=warnings)
+        probe_cells=probes, warnings=warnings, model=m, mixing_G=m.G + G_b, rho=rho,
+        door_cells=door_cells, dyn=dyn)

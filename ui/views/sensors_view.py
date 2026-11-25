@@ -1,12 +1,15 @@
-"""Screen -- Sensors: where the measuring points go, why, and what they read.
+"""Screen 06 -- Sensors: where the measuring points go, why, and what they read.
 
-Coach + unit card + operating point -> core.airflow (steady) -> core.probes
-(UIC 553-1 layout) -> readings, UIC-style quantities, evidence per sensor.
-If a time run from "Doors and station stops" is in the session for the same
-coach, the sensors are also read over time (unit sensor vs passengers).
+Coach + unit card + operating point -> core.airflow (steady, the same solve as
+Air distribution, through ui.models) -> core.probes (UIC 553-1 layout) ->
+readings, UIC-style quantities, evidence per sensor. If a run from "Doors &
+stops" is in the session for the same coach, the sensors are also read over
+time (unit sensor vs passengers).
 """
 
 from __future__ import annotations
+
+from html import escape
 
 import altair as alt
 import numpy as np
@@ -14,12 +17,8 @@ import pandas as pd
 import streamlit as st
 
 from core import probes as P
-from core.airflow import Conditions, solve, solve_setpoint
-from core.assumptions import apply_pack, load_pack
-from core.coach_geometry import available_types, build_coach, load_type
 from core.control import ControlParams
-from core.unit import DXUnit, load_unit_card
-from ui import airviz, state
+from ui import airviz, kit, models, setup
 
 GROUPS = {
     "C": ("Mean room temperature (Tim)",
@@ -45,137 +44,159 @@ GROUPS = {
 }
 
 
-@st.cache_resource(show_spinner=False)
-def _unit(card_id: str):
-    card = load_unit_card(card_id)
-    return DXUnit.from_card(card, apply_pack(load_pack("demo_pack"))), card
+def _n(v, spec: str) -> str:
+    """A reading for the table; a value the model does not give (NaN) shows as a dash."""
+    try:
+        return "—" if v is None or np.isnan(v) else format(v, spec)
+    except TypeError:
+        return str(v)
+
+
+def _dot(group: str) -> str:
+    return (f'<span class="ch-dot" style="background:{airviz.GROUP_COLOUR.get(group, "#111827")};'
+            'box-shadow:0 0 0 1.5px color-mix(in srgb,currentColor 35%,transparent)"></span>')
 
 
 def render() -> None:
-    st.title("Sensors")
-    st.write("Virtual sensors placed by the rules of the test standard, so every reading can "
-             "be traced to a clause. Hover a dot on the maps to see the sensor and its source.")
-
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        sources = ["Coach type"] + (["From the coach designer"]
-                                    if "designer_geometry" in st.session_state else [])
-        src = st.radio("Coach", sources, horizontal=True, key="sen_src")
-        if src == "Coach type":
-            types = available_types()
-            t = st.selectbox("Type", types, format_func=lambda x: load_type(x).name,
-                             key="sen_type")
-            g = build_coach(load_type(t))
-            env = {}
+    hero_slot = st.container()
+    s = setup.steady_form("Operating point", "Read the sensors")
+    try:
+        if s.cached():
+            r = s.solve()
         else:
-            g = st.session_state["designer_geometry"]
-            env = st.session_state.get("designer_envelope", {})
-            st.caption(g.name)
-        ids = state.unit_ids()
-        unit_id = st.selectbox("Unit card (one per roof unit)", ids, key="sen_unit",
-                               index=ids.index("demo_roof_unit") if "demo_roof_unit" in ids
-                               else 0)
-    with c2:
-        T_out = st.slider("Outside temperature, °C", 20.0, 50.0, 40.0, 0.5, key="sen_T")
-        RH = st.slider("Outside humidity, %", 10, 90, 40, key="sen_RH") / 100
-        solar = st.slider("Sun, W/m²", 0, 1000, 800, 50, key="sen_sun")
-        side = st.radio("Sun on the", ["left", "right"], horizontal=True, key="sen_side")
-    with c3:
-        occ = st.slider("Passengers, % of design", 0, 150, 100, 5, key="sen_occ") / 100
-        mode = st.radio("Unit operation", ["Hold a cabin setpoint", "Full load"],
-                        key="sen_mode")
-        sp = st.number_input("Setpoint (occupied mean), °C", 20.0, 30.0, 26.0, 0.5,
-                             key="sen_sp", disabled=mode == "Full load")
-
-    unit, card = _unit(unit_id)
-    sensor = ControlParams.from_card(card).sensor
-    units = {u.name: unit for u in g.units}
-    cond = Conditions(T_out=T_out, RH_out=RH, solar=float(solar), sunny_side=side,
-                      occupancy=occ, **env)
-    with st.spinner("Solving the air distribution..."):
-        r = (solve(g, units, cond, 1.0) if mode == "Full load"
-             else solve_setpoint(g, units, cond, sp))
-    layout = P.uic553_1(g, control_sensor=sensor)
+            with st.spinner("Solving the air in every cell…"):
+                r = s.solve()
+    except Exception as exc:
+        with hero_slot:
+            kit.hero("06", "Measure", "Sensors", "This set-up <em class='fail'>cannot</em> be solved.")
+        kit.note(f"<b>The model refused it:</b> {exc}", "fail")
+        return
+    g = s.coach.g
+    _, card = models.unit(s.unit_id)
+    layout = P.uic553_1(g, control_sensor=ControlParams.from_card(card).sensor)
     rows = P.read_steady(layout, r)
-    read = {row["probe"]: row["T [degC]"] for row in rows}
-    met = P.metrics(layout, read)
+    met = P.metrics(layout, {row["probe"]: row["T [degC]"] for row in rows})
+    tim = met["Tim, mean room temperature at 1.1 m [degC]"]
 
-    st.caption(f"Layout: {P.LAYOUTS['uic553_1']}. Pending: "
-               + "; ".join(P.PENDING_LAYOUTS.values()) + ".")
-    k = st.columns(4)
-    k[0].metric("Tim (UIC 553-1, 1.1 m)",
-                f"{met['Tim, mean room temperature at 1.1 m [degC]']:.1f} °C",
-                help="Mean of the App. C points at 1.1 m above the floor (clause 7.2.2)")
-    k[1].metric("Spread of the 1.1 m points", f"{met['spread of the 1.1 m points [K]']:.1f} K",
-                help="Warmest minus coolest sensor at 1.1 m (C, V and seated-head points)")
     u_keys = [x for x in met if x.startswith("U-") and x.endswith("minus Tim [K]")]
-    if u_keys:
-        worst = max(u_keys, key=lambda x: abs(met[x]))
-        k[2].metric("Unit sensor vs Tim", f"{met[worst]:+.1f} K",
-                    help="What the unit's own sensor reads minus what the passengers' "
-                         f"measuring points average ({worst.split(' minus')[0]})")
+    worst_u = max(u_keys, key=lambda x: abs(met[x])) if u_keys else None
+    with hero_slot:
+        if worst_u:
+            gap = met[worst_u]
+            who = worst_u.split(" minus")[0].removeprefix("U-")
+            dim = (f"{who.capitalize()}’s own sensor reads {abs(gap):.1f} K "
+                   f"{'warmer' if gap > 0 else 'cooler'}." if abs(gap) >= 0.05
+                   else "The unit’s own sensor agrees with them.")
+        else:
+            dim = "Tim is the mean of the UIC 553-1 points at 1.1 m."
+        kit.hero("06", "Measure", "Sensors",
+                 f"The passengers’ points read <em>{tim:.1f} °C</em>.", dim)
+
     hk = [x for x in met if "head - ankle" in x]
-    if hk:
-        worst = max(hk, key=lambda x: abs(met[x]))
-        k[3].metric("Head minus ankle", f"{met[worst]:+.1f} K",
-                    help=f"{worst}. Negative = feet warmer than head. With three layers this "
-                         "depends on how far the cold jets fall (jet reach, to calibrate).")
+    worst_h = max(hk, key=lambda x: abs(met[x])) if hk else None
+    kit.kpis([
+        {"l": "Tim · UIC 553-1", "v": f"{tim:.1f}", "u": "°C", "n": "mean of the 1.1 m points",
+         "vtone": "ice"},
+        {"l": "Spread at 1.1 m", "v": f"{met['spread of the 1.1 m points [K]']:.1f}", "u": "K",
+         "n": "warmest minus coolest point"},
+        {"l": "Unit sensor vs Tim", "v": f"{met[worst_u]:+.1f}" if worst_u else "—",
+         "u": "K" if worst_u else "",
+         "n": worst_u.split(" minus")[0].removeprefix("U-") + "’s sensor" if worst_u else "no unit sensor"},
+        {"l": "Head minus ankle", "v": f"{met[worst_h]:+.1f}" if worst_h else "—",
+         "u": "K" if worst_h else "", "n": worst_h.split(":")[0] if worst_h else "no seat points"},
+        {"l": "Sensor points", "v": len(layout.probes), "n": "UIC 553-1 layout"},
+    ])
 
-    st.image(airviz.plan_map(r, "T", 1, rng=airviz.stretch(r, "T"), probes=layout.probes),
-             width="stretch")
-    st.image(airviz.side_map(r, "T", rng=airviz.stretch(r, "T"), probes=layout.probes),
-             width="stretch")
-    st.caption("Plan shows the occupied zone (0.5-1.7 m); each dot reads the model at its own "
-               "height. Colours: C black, V purple, D pink, S green, U amber, OUT grey.")
+    kit.section("01", "Where they are", f"{s.coach.label} · {P.LAYOUTS['uic553_1']}. Hover a dot "
+                "for the sensor and its source; each dot reads the model at its own height.")
+    rng = airviz.stretch(r, "T")
+    present = [k for k in GROUPS if k != "SUP" and any(p.group == k for p in layout.probes)]
+    legend = ('<div class="ch-legend">' + "".join(
+        f'<span>{_dot(k)}{k} · {escape(GROUPS[k][0].split(" (")[0].lower())}</span>' for k in present)
+        + "</div>")
+    kit.figure(airviz.plan_map(r, "T", 1, rng=rng, probes=layout.probes),
+               "Plan · occupied zone 0.5–1.7 m", "sensors at every height")
+    kit.figure(airviz.side_map(r, "T", rng=rng, probes=layout.probes),
+               "Side section · mean across the width", "height drawn ×1.6",
+               foot=airviz.colorbar("T", rng) + legend)
 
-    st.subheader("Every sensor, its reading and its source")
-    df = pd.DataFrame(rows)
-    df["T [degC]"] = df["T [degC]"].round(2)
-    df["RH [%]"] = df["RH [%]"].round(0)
-    df["CO2 [ppm]"] = df["CO2 [ppm]"].round(0)
-    st.dataframe(df.drop(columns=["group"]), hide_index=True, width="stretch", height=420)
+    kit.section("02", "Every sensor, its reading and its source")
+    table = []
+    for row in rows:
+        table.append((f'{_dot(row["group"])}<span class="ch-mono">{escape(row["probe"])}</span>',
+                      _n(row["x [m]"], ".1f"), _n(row["y [m]"], "+.2f"), _n(row["height [m]"], ".2f"),
+                      f'<b>{_n(row["T [degC]"], ".2f")}</b>', _n(row["RH [%]"], ".0f"),
+                      _n(row["CO2 [ppm]"], ",.0f"),
+                      f'<span class="ch-muted">{escape(row["purpose"])}</span>',
+                      f'<span class="ch-mono" style="font-size:.76rem">{escape(row["evidence"])}</span>'
+                      + (f'<br><span class="ch-muted" style="font-size:.76rem">{escape(row["note"])}</span>'
+                         if row.get("note") else "")))
+    kit.table(["Sensor", "x m", "y m", "z m", "T °C", "RH %", "CO₂ ppm", "Purpose", "Evidence"],
+              table, right=[1, 2, 3, 4, 5, 6], mono=[1, 2, 3, 4, 5, 6], max_height=460)
+    kit.html(f'<p class="ch-sub" style="margin-top:.6rem">Pending layouts: '
+             f'{escape("; ".join(P.PENDING_LAYOUTS.values()))}.</p>')
 
-    with st.expander("Why each sensor is where it is", expanded=True):
-        present = {p.group for p in layout.probes}
-        for gkey, (title, why) in GROUPS.items():
-            if gkey in present:
-                st.markdown(f"**{gkey} · {title}.** {why}")
-        for nt in layout.not_placed:
-            st.markdown(f"**Not placed.** {nt}")
-        st.markdown("**How a sensor reads the model.** Along the coach: linear between cell "
-                    "centres. Across: the third (left / aisle / right) it is in. In height: "
-                    "linear between layer centres (0.25 m, 1.1 m, upper-layer centre). So "
-                    "differences between 0.1 m and 1.1 m are only as good as the three-layer "
-                    "model; finer vertical detail needs CFD (step F).")
+    kit.section("03", "Why each sensor is where it is")
+    groups = {p.group for p in layout.probes}
+    cards = "".join(f'<div><div class="g"><i style="background:{airviz.GROUP_COLOUR.get(k, "#111827")}"></i>'
+                    f'{escape(title)} <span>{k}</span></div><p>{escape(why)}</p></div>'
+                    for k, (title, why) in GROUPS.items() if k in groups)
+    cards += "".join(f'<div><div class="g"><i style="background:var(--warn)"></i>Not placed</div>'
+                     f'<p>{escape(nt)}</p></div>' for nt in layout.not_placed)
+    cards += ('<div><div class="g"><i style="background:var(--ice)"></i>How a sensor reads the model</div>'
+              '<p>Linear between cell centres in every direction (core/cellfield.py): along the coach, '
+              'across (between the left, aisle and right centres) and in height (between the layer '
+              'centres 0.25 m, 1.1 m and the upper-layer centre); constant beyond the outermost '
+              'centres. The 3D view colours its slices with the same rule, so a sensor and the colour '
+              'under it agree. Differences between 0.1 m and 1.1 m are only as good as the three-layer '
+              'model; finer vertical detail needs CFD (step F).</p></div>')
+    kit.html(f'<div class="ch-why">{cards}</div>')
 
     _over_time(g, layout)
 
 
 def _over_time(g, layout) -> None:
     res = st.session_state.get("stops_result")
-    st.subheader("Over time: what the unit sees vs what passengers feel")
+    kit.section("04", "Over time: what the unit sees vs what passengers feel")
     if res is None or res.geometry.name != g.name or \
             abs(res.geometry.ext_length - g.ext_length) > 1e-9:
-        st.info("Run a scenario for this coach on **Doors and station stops**, then come back "
-                "here: the same sensors are read over the whole run.")
+        kit.note("Open <b>Doors &amp; stops</b> with this coach: the same sensors are then read over "
+                 "the whole run here.", "ice")
+        with st.container(key="ghost_stops", width="content"):
+            st.page_link(st.session_state["pages"]["stops"], label="Open Doors & stops",
+                         icon=":material/arrow_forward:")
         return
     t, series = P.read_transient(layout, res)
     tim = np.mean([series[p.name] for p in layout.group("C") if p.name.endswith("a")], axis=0)
     data = {"t_min": t / 60, "Tim (passengers, 1.1 m)": tim}
+    order = ["Tim (passengers, 1.1 m)"]
     for p in layout.group("U"):
         data[f"{p.name} (unit sensor)"] = series[p.name]
+        order.append(f"{p.name} (unit sensor)")
     for name in ("D1-head", "S-head"):
         if name in series:
             data[name] = series[name]
-    data["setpoint"] = res.scenario.setpoint
-    long = pd.DataFrame(data).melt("t_min", var_name="sensor", value_name="T")
-    ch = alt.Chart(long).mark_line(strokeWidth=1.6).encode(
+            order.append(name)
+    step = max(1, len(t) // 400)
+    long = pd.DataFrame(data).iloc[::step].melt("t_min", var_name="sensor", value_name="T")
+    sp = res.scenario.setpoint
+    ch = alt.Chart(long).mark_line(strokeWidth=1.8, interpolate="monotone").encode(
         x=alt.X("t_min:Q", title="time [min]"),
         y=alt.Y("T:Q", title="°C", scale=alt.Scale(zero=False)),
-        color=alt.Color("sensor:N", legend=alt.Legend(orient="bottom", title=None, columns=3)))
-    st.altair_chart(ch.properties(height=300), width="stretch")
-    gap = {p.name: float(np.mean(series[p.name] - tim)) for p in layout.group("U")}
-    st.caption(f"Scenario: {res.scenario.name}. Mean unit-sensor minus Tim over the run: "
-               + ", ".join(f"{k} {v:+.2f} K" for k, v in gap.items())
-               + ". A positive value means the unit thinks the cabin is warmer than the "
-               "passengers' points say, so it cools more than needed; negative, less.")
+        color=alt.Color("sensor:N", scale=alt.Scale(domain=order,
+                        range=[kit.ICE, kit.VIOLET, kit.WARN, kit.TEAL, kit.HEAT, kit.PASS][:len(order)]),
+                        sort=order,
+                        legend=alt.Legend(orient="bottom", title=None, columns=3)),
+        tooltip=["sensor:N", alt.Tooltip("t_min:Q", title="time [min]", format=".1f"),
+                 alt.Tooltip("T:Q", format=".2f")])
+    rule = alt.Chart(pd.DataFrame({"y": [sp]})).mark_rule(strokeDash=[5, 4], color=kit.IDLE).encode(y="y:Q")
+    with st.container(key="card_time"):
+        kit.heading(f"Scenario: {res.scenario.name}", f"dashed: setpoint {sp:g} °C")
+        st.altair_chart(kit.style_chart(ch + rule, 300), width="stretch")
+        gap = {p.name: float(np.mean(series[p.name] - tim)) for p in layout.group("U")}
+        kit.html('<div class="ch-meta" style="margin:.6rem 0 0">' + "".join(
+            kit.chip(f"{k} − Tim, run mean {v:+.2f} K", "heat" if v > 0 else "ice", mono=True)
+            for k, v in gap.items()) + "</div>")
+        kit.html('<p class="ch-sub" style="margin-top:.6rem">A positive value means the unit thinks the '
+                 'cabin is warmer than the passengers’ points say, so it cools more than needed; '
+                 'negative, less.</p>')

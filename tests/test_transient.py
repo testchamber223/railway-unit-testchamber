@@ -88,6 +88,28 @@ def test_both_sides_let_in_more_than_one(suburban, unit):
     assert heat["both"] > 1.5 * heat["right"]
 
 
+def test_stop_rise_is_measured_until_the_next_stop_only(suburban, unit):
+    # stops 120 s apart, 30 s dwell: the old 'dwell + 120 s' window ran into the
+    # next stop's opening and reported the next peak as this stop's rise
+    sc = _sc(duration_s=600, stops=[{"t": 120, "dwell": 30, "side": "right"},
+                                    {"t": 240, "dwell": 30, "side": "right"},
+                                    {"t": 360, "dwell": 30, "side": "right"}])
+    r = simulate(suburban, _units(suburban, unit), sc, part_load=0.8)
+    occ = r.series["occupied mean [degC]"]
+    rows = r.stop_rises()
+    assert len(rows) == 3
+    for n, (row, (i0, i1)) in enumerate(zip(rows, r.stop_windows())):
+        stop = r.stops[n]
+        assert r.t[i0] < stop.t <= r.t[i0 + 1]
+        assert row["peak at [s]"] >= stop.t
+        if n + 1 < len(r.stops):
+            assert r.t[i1] < r.stops[n + 1].t          # never inside the next opening
+        assert row["rise [K]"] == pytest.approx(occ[i0:i1 + 1].max() - occ[i0])
+        assert row["rise [K]"] > 0
+    assert r.metrics()["largest rise at a stop [K]"] == pytest.approx(
+        max(x["rise [K]"] for x in rows))
+
+
 def test_stop_pattern_occupancy_and_doors():
     sc = _sc(duration_s=600, initial_occupancy=1.0,
              pattern={"first": 100, "every": 200, "dwell": 40, "side": "right",

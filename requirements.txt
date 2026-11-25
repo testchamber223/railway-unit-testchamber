@@ -8,4 +8,4 @@ CoolProp
 pytest
 jupyter
 pyyaml
-streamlit
+streamlit>=1.67     # the interface uses widget state that survives a screen switch

@@ -1,0 +1,14 @@
+{
+  "about": "What the hero image on the Overview shows: the metro peak-hour run (data/scenarios/metro_peak_hour.yaml), demo 40 kW roof units with the demo pack, 2:08 into the run, station stop 1. Rendered with the software's own 3D view; values read from the same run.",
+  "image": "hero_temperature.jpg",
+  "time": "2:08",
+  "stop": 1,
+  "doors": "5-8",
+  "outside_C": 40.0,
+  "setpoint_C": 26.0,
+  "occupied_mean_C": 27.7,
+  "door_zone_C": 28.5,
+  "door_heat_kW": 25.1,
+  "door_exchange_m3s": 0.44,
+  "supply_C": 20.6
+}

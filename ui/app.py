@@ -5,13 +5,22 @@ Run from the project folder:
     streamlit run ui/app.py
 
 and the app opens in the browser at http://localhost:8501. Every screen only
-DISPLAYS what the core.* code computes; no physics lives in ui/.
+DISPLAYS what the core.* code computes; no physics lives in ui/. The look
+(fonts, colours, light and dark theme) is set in .streamlit/config.toml and
+ui/kit.py.
 """
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
+
+# The models solve many small systems; one BLAS thread is the fastest for them.
+# Several threads spin on every core between calls (very slow on Windows) and
+# starve the web server. Must be set before numpy is first imported.
+for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_var, "1")
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:          # so "import core..." works under streamlit
@@ -19,29 +28,29 @@ if str(ROOT) not in sys.path:          # so "import core..." works under streaml
 
 import streamlit as st  # noqa: E402
 
-from ui.views import airflow_view, designer, inputs, results, sensors_view, stops_view  # noqa: E402,E501
+from ui import kit, models  # noqa: E402
+from ui.views import (airflow_view, designer, home, inputs, results, sensors_view,  # noqa: E402
+                      stops_view, view3d)
 
-st.set_page_config(page_title="Railway HVAC virtual test", page_icon="🚆", layout="wide")
+HERE = Path(__file__).parent
+st.set_page_config(page_title="Railway HVAC · virtual test facility",
+                   page_icon=str(HERE / "static" / "img" / "mark.svg"), layout="wide",
+                   initial_sidebar_state="collapsed")
+st.logo(str(HERE / "static" / "img" / "mark.svg"), size="large")
+kit.inject()
 
 pages = {
-    "designer": st.Page(designer.render, title="Coach designer", icon="🚃", url_path="designer"),
-    "airflow": st.Page(airflow_view.render, title="Air distribution", icon="🌬️",
-                       url_path="airflow"),
-    "stops": st.Page(stops_view.render, title="Doors and station stops", icon="🚪",
-                     url_path="stops"),
-    "sensors": st.Page(sensors_view.render, title="Sensors", icon="📍", url_path="sensors"),
-    "inputs": st.Page(inputs.render, title="Run a virtual test", icon="🧪",
-                      url_path="run", default=True),
-    "results": st.Page(results.render, title="Test results", icon="📋", url_path="results"),
+    "home": st.Page(home.render, title="Overview", url_path="overview", default=True),
+    "designer": st.Page(designer.render, title="Coach designer", url_path="designer"),
+    "inputs": st.Page(inputs.render, title="Run a test", url_path="run"),
+    "results": st.Page(results.render, title="Results", url_path="results"),
+    "airflow": st.Page(airflow_view.render, title="Air distribution", url_path="airflow"),
+    "stops": st.Page(stops_view.render, title="Doors & stops", url_path="stops"),
+    "sensors": st.Page(sensors_view.render, title="Sensors", url_path="sensors"),
+    "view3d": st.Page(view3d.render, title="3D air", url_path="view3d"),
 }
 st.session_state["pages"] = pages
 
-with st.sidebar:
-    st.markdown("### 🚆 Railway HVAC\nvirtual test facility")
-    st.caption("Senior design project for EOG International. Every number is traced "
-               "to a standard, a datasheet or a labelled assumption.")
-    st.divider()
-    st.caption("Coming next: 3D view with airflow animation · Ansys calibration · "
-               "engineering report")
-
-st.navigation(list(pages.values())).run()
+st.navigation(list(pages.values()), position="top").run()
+kit.footer()
+models.warm_up()       # after the first screen is drawn: solve the default set-ups once

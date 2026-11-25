@@ -1,8 +1,9 @@
-"""2D animation of a time run (core.transient): plan + side section, play / scrub.
+"""2D playback of a time run (core.transient): plan + side section, play / scrub.
 
 Display only. Python lays out the cell rectangles and packs the frames as
 JSON; a small script in the page recolours the cells for each frame. Same
-colour scales as ui.airviz.
+colour scales as ui.airviz and the 3D view. The player is always dark (like a
+screen), in the look of the rest of the interface; shown with st.iframe.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ W_PX = 1100
 
 def _layout(r: TransientResult) -> dict:
     g = r.geometry
-    m, top_plan = 40.0, 40.0
+    m, top_plan = 58.0, 30.0
     s = (W_PX - 2 * m) / g.ext_length
     nx = r.frames[0].T.shape[0]
     x0 = (g.ext_length - g.int_length) / 2
@@ -37,7 +38,7 @@ def _layout(r: TransientResult) -> dict:
             plan.append([X(x0 + i * r.dx), plan_y0 + (W / 2 - y_top) * s, r.dx * s + 0.6,
                          cw * s + 0.6])
     plan_h = W * s
-    side_top = plan_y0 + plan_h + 70
+    side_top = plan_y0 + plan_h + 84
     zs = (0.0, 0.5, 1.7, g.int_height)
     sz = 1.6 * s
 
@@ -61,10 +62,11 @@ def _layout(r: TransientResult) -> dict:
         if k == 1:
             px, py, pw, ph = plan[i * 3 + j]
             probes[name.split(" [")[0]] = [px + pw / 2, py + ph / 2]
+    layers = [[Z((zs[k] + zs[k + 1]) / 2), n] for k, n in enumerate(("FLOOR", "OCC.", "UPPER"))]
     return {"plan": plan, "side": side, "doors": doors, "units": units, "probes": probes,
             "body": [X(0), plan_y0, g.ext_length * s, plan_h],
-            "side_body": [X(0), Z(g.int_height) - 22, g.ext_length * s, g.int_height * sz + 30],
-            "height": Z(0) + 118, "sunny": r.scenario.outside.sunny_side,
+            "side_body": [X(0), Z(g.int_height) - 24, g.ext_length * s, g.int_height * sz + 32],
+            "layers": layers, "height": Z(0) + 22, "sunny": r.scenario.outside.sunny_side,
             "solar": r.scenario.outside.solar}
 
 
@@ -103,21 +105,96 @@ def html(r: TransientResult, fixed_scale: bool = False) -> str:
             pad = max(0.0, (2.0 if q == "T" else 100.0) - (hi - lo)) / 2
             lo, hi = lo - pad, hi + pad
         scales[key] = {"label": label, "unit": unit, "lo": lo, "hi": hi, "stops": stops}
-    data = json.dumps({"lay": lay, "fr": fr, "scales": scales,
-                       "setpoint": r.scenario.setpoint, "T_out": r.scenario.outside.T_out})
+    data = json.dumps({"lay": lay, "fr": fr, "scales": scales, "name": r.scenario.name,
+                       "setpoint": r.scenario.setpoint, "T_out": r.scenario.outside.T_out,
+                       "duration": r.scenario.duration_s})
     return TEMPLATE.replace("__DATA__", data).replace("__W__", str(W_PX)) \
-        .replace("__H__", str(int(lay["height"]) + 10))
+        .replace("__H__", str(int(lay["height"]) + 4))
 
 
-TEMPLATE = r"""
-<div id="wrap" style="font-family:'Source Sans Pro',Arial,sans-serif;color:#1f2937">
- <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 6px 0">
-  <button id="play" style="padding:4px 14px;border-radius:6px;border:1px solid #9ca3af;background:#fff;cursor:pointer">▶ Play</button>
-  <input id="scrub" type="range" min="0" value="0" style="flex:1;min-width:200px">
-  <label>speed <select id="speed"><option value="10">x10</option><option value="30" selected>x30</option><option value="60">x60</option><option value="120">x120</option></select></label>
-  <label>show <select id="qty"><option value="T">Temperature</option><option value="C">CO₂</option></select></label>
+TEMPLATE = r"""<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Geist";src:url("app/static/fonts/geist.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Geist Mono";src:url("app/static/fonts/geist-mono.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Unbounded";src:url("app/static/fonts/unbounded.woff2") format("woff2");font-weight:200 900}
+:root{--ink:#E9ECF1;--muted:rgba(233,236,241,.58);--faint:rgba(233,236,241,.36);--hair:rgba(233,236,241,.12);
+  --ice:#7CD5FF;--heat:#FF5A2E;--glass:rgba(255,255,255,.035)}
+*{box-sizing:border-box}
+html,body{margin:0;background:#05070A;color:var(--ink);font-family:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#wrap{padding:18px 22px 20px;background:radial-gradient(120% 90% at 50% 0%,#0E141B 0%,#05070A 62%)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.k{font-family:"Unbounded",sans-serif;font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.clock{font-family:"Unbounded",sans-serif;font-weight:300;font-size:30px;letter-spacing:-.04em;margin-left:14px;font-variant-numeric:tabular-nums}
+.dur{font-family:"Geist Mono",monospace;font-size:12px;color:var(--faint);margin-left:6px}
+.state{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:999px;border:1px solid var(--hair);
+  font-size:12.5px;color:var(--muted);background:var(--glass)}
+.state i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.state.open{color:#FFD9CC;border-color:rgba(255,90,46,.55);background:rgba(255,90,46,.12)}
+.state.open i{background:var(--heat);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,90,46,.6)}70%{box-shadow:0 0 0 8px rgba(255,90,46,0)}100%{box-shadow:0 0 0 0 rgba(255,90,46,0)}}
+.tl{position:relative;height:30px;margin:14px 0 6px}
+.tl .track{position:absolute;left:0;right:0;top:13px;height:4px;border-radius:4px;background:var(--hair)}
+.tl .seg{position:absolute;top:10px;height:10px;border-radius:3px;background:var(--heat);opacity:.85}
+.tl .prog{position:absolute;left:0;top:13px;height:4px;border-radius:4px;background:var(--ice)}
+.tl input{position:absolute;inset:0;width:100%;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+.tl input::-webkit-slider-runnable-track{height:30px;background:transparent}
+.tl input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:7px;border-radius:50%;background:#fff;
+  box-shadow:0 0 0 5px rgba(124,213,255,.22)}
+.tl input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
+.tl input::-moz-range-track{background:transparent}
+.ticks{display:flex;justify-content:space-between;font-family:"Geist Mono",monospace;font-size:10.5px;color:var(--faint);margin-bottom:12px}
+.ctrl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+button{font:inherit;cursor:pointer}
+#play{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 18px 0 14px;border-radius:999px;border:0;background:#F1F3F6;
+  color:#05070A;font-weight:600;font-size:13px;transition:box-shadow .2s}
+#play:hover{box-shadow:0 0 0 5px rgba(124,213,255,.25)}
+.grp{display:inline-flex;border:1px solid var(--hair);border-radius:999px;padding:3px;gap:2px;background:var(--glass)}
+.grp button{border:0;background:none;color:var(--muted);height:28px;padding:0 12px;border-radius:999px;font-size:12px}
+.grp button.on{background:rgba(233,236,241,.92);color:#05070A;font-weight:600}
+.sp{flex:1}
+.leg{display:flex;gap:16px;font-size:11.5px;color:var(--muted)}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg i{width:14px;height:3px;border-radius:2px;display:inline-block}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:"Geist Mono",monospace;font-size:11px;fill:var(--muted)}
+svg text.hd{font-family:"Unbounded",sans-serif;font-size:9px;letter-spacing:.2em;fill:var(--faint)}
+.hud{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--hair);margin-top:6px}
+.hud>div{padding:12px 14px 4px;border-left:1px solid var(--hair);min-width:0}
+.hud>div:first-child{border-left:0;padding-left:2px}
+.hud .l{font-family:"Unbounded",sans-serif;font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.hud .v{font-family:"Unbounded",sans-serif;font-weight:300;font-size:22px;letter-spacing:-.03em;margin-top:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hud .v small{font-family:"Geist",sans-serif;font-size:11px;color:var(--muted);margin-left:3px;letter-spacing:0}
+.hud .v.hot{color:#FF8A66}
+.scale{display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}
+.scale .sc{width:min(340px,100%)}
+.scale .bar{height:8px;border-radius:999px}
+.scale .t{display:flex;justify-content:space-between;font-family:"Geist Mono",monospace;font-size:10.5px;color:var(--muted);margin-top:4px}
+@media (max-width:700px){.hud{grid-template-columns:repeat(2,minmax(0,1fr))}.hud>div{border-left:0}.clock{font-size:24px}}
+@media (prefers-reduced-motion:reduce){.state.open i{animation:none}}
+</style></head><body>
+<div id="wrap">
+ <div class="top">
+  <div><span class="k">Playback · 2D</span><span class="clock" id="clock">0:00</span><span class="dur" id="dur"></span></div>
+  <span class="state" id="state"><i></i><b id="stateText" style="font-weight:500">Doors closed</b></span>
  </div>
- <svg id="svg" viewBox="0 0 __W__ __H__" width="100%"></svg>
+ <div class="tl" id="tl"><div class="track"></div><div class="prog" id="prog"></div><input id="scrub" type="range" min="0" value="0" aria-label="Time in the run"></div>
+ <div class="ticks" id="ticks"></div>
+ <div class="ctrl">
+  <button id="play" aria-label="Play">▶ Play</button>
+  <div class="grp" id="speed" role="radiogroup" aria-label="Speed"></div>
+  <div class="grp" id="qty" role="radiogroup" aria-label="Quantity"></div>
+  <span class="sp"></span>
+  <div class="leg"><span><i style="background:#FF5A2E"></i>hot air in (top of the door)</span><span><i style="background:#7CD5FF"></i>cool air out (bottom)</span></div>
+ </div>
+ <svg id="svg" viewBox="0 0 __W__ __H__" role="img" aria-label="Plan and side section of the coach, coloured by the model"></svg>
+ <div class="hud">
+  <div><div class="l">Occupied mean</div><div class="v" id="hMean"></div></div>
+  <div><div class="l">Setpoint</div><div class="v" id="hSp"></div></div>
+  <div><div class="l">Unit capacity</div><div class="v" id="hLoad"></div></div>
+  <div><div class="l">Passengers</div><div class="v" id="hOcc"></div></div>
+  <div><div class="l">Outside</div><div class="v" id="hOut"></div></div>
+ </div>
+ <div class="scale"><div class="sc"><div class="bar" id="bar"></div><div class="t" id="barT"></div></div><span class="k" id="barName"></span></div>
 </div>
 <script>
 const D = __DATA__;
@@ -135,47 +212,80 @@ function colour(sc, v){
   const a = hex(sc.stops[i]), b = hex(sc.stops[i+1]);
   return "rgb(" + [0,1,2].map(n => Math.round(a[n] + f*(b[n]-a[n]))).join(",") + ")";
 }
-const L = D.lay, F = D.fr;
-const txt = (x, y, s, attrs) => { const e = el("text", Object.assign({x:x, y:y, "font-size":12, fill:"#374151"}, attrs||{})); e.textContent = s; return e; };
-// plan
-el("rect", {x:L.body[0], y:L.body[1], width:L.body[2], height:L.body[3], rx:10, fill:"#f6f7f9", stroke:"#3d4450", "stroke-width":1.5});
-const planCells = L.plan.map(p => el("rect", {x:p[0], y:p[1], width:p[2], height:p[3]}));
-txt(L.body[0], L.body[1] - 10, "Plan, occupied zone (0.5-1.7 m)", {"font-weight":600});
-if (D.lay.solar > 0) txt(L.body[0] + L.body[2]/2, D.lay.sunny === "left" ? L.body[1]-10 : L.body[1]+L.body[3]+18, "☀ sun on this side", {fill:"#b45309", "text-anchor":"middle"});
-const doorRects = L.doors.map(d => el("rect", {x:d.x, y:d.y - 5, width:d.w, height:10, fill:"#f2b36b", stroke:"#3d4450"}));
-const arrows = L.doors.map(d => {
-  const dir = d.side === "left" ? 1 : -1, cx = d.x + d.w/2;
-  const g = el("g", {visibility:"hidden"});
-  el("path", {d:`M ${cx-6} ${d.y - dir*26} L ${cx-6} ${d.y + dir*14}`, stroke:"#dc2626", "stroke-width":3, "marker-end":"url(#ah)"}, g);
-  el("path", {d:`M ${cx+6} ${d.y + dir*14} L ${cx+6} ${d.y - dir*26}`, stroke:"#2563eb", "stroke-width":3, "marker-end":"url(#ahb)"}, g);
-  return g;
-});
+const L = D.lay, F = D.fr, N = F.t.length;
+const txt = (x, y, s, attrs) => { const e = el("text", Object.assign({x:x, y:y}, attrs||{})); e.textContent = s; return e; };
+const BODY = {fill:"rgba(255,255,255,.03)", stroke:"rgba(233,236,241,.45)", "stroke-width":1.3, rx:10};
 const defs = el("defs", {});
-for (const [id, c] of [["ah", "#dc2626"], ["ahb", "#2563eb"]]) {
+for (const [id, c] of [["ah", "#FF5A2E"], ["ahb", "#7CD5FF"]]) {
   const mk = el("marker", {id:id, markerWidth:8, markerHeight:8, refX:4, refY:4, orient:"auto"}, defs);
   el("path", {d:"M0,0 L8,4 L0,8 z", fill:c}, mk);
 }
-for (const u of L.units) el("rect", {x:u.x, y:L.body[1]+8, width:u.w, height:L.body[3]-16, fill:"none", stroke:"#1f2937", "stroke-dasharray":"6 4"});
-for (const name in L.probes) { const p = L.probes[name]; el("circle", {cx:p[0], cy:p[1], r:4, fill:"#111827"}); txt(p[0] + 6, p[1] - 6, name, {"font-size":10}); }
+// plan
+el("rect", Object.assign({x:L.body[0], y:L.body[1], width:L.body[2], height:L.body[3]}, BODY));
+const planCells = L.plan.map(p => el("rect", {x:p[0], y:p[1], width:p[2], height:p[3]}));
+txt(L.body[0], L.body[1] - 12, "PLAN · OCCUPIED ZONE 0.5–1.7 M", {"class":"hd"});
+if (L.solar > 0) txt(L.body[0] + L.body[2]/2, L.sunny === "left" ? L.body[1] - 12 : L.body[1] + L.body[3] + 20, "☀ SUN ON THIS SIDE", {"text-anchor":"middle", fill:"#F0A81C"});
+txt(L.body[0] - 10, L.body[1] + L.body[3]/2 + 4, "A", {"class":"hd", "text-anchor":"end"});
+txt(L.body[0] + L.body[2] + 10, L.body[1] + L.body[3]/2 + 4, "B", {"class":"hd"});
+const doorRects = L.doors.map(d => el("rect", {x:d.x, y:d.y - 4, width:d.w, height:8, rx:1.5}));
+const arrows = L.doors.map(d => {
+  const dir = d.side === "left" ? 1 : -1, cx = d.x + d.w/2;
+  const g = el("g", {visibility:"hidden"});
+  el("path", {d:`M ${cx-6} ${d.y - dir*26} L ${cx-6} ${d.y + dir*14}`, stroke:"#FF5A2E", "stroke-width":3, "marker-end":"url(#ah)"}, g);
+  el("path", {d:`M ${cx+6} ${d.y + dir*14} L ${cx+6} ${d.y - dir*26}`, stroke:"#7CD5FF", "stroke-width":3, "marker-end":"url(#ahb)"}, g);
+  return g;
+});
+for (const u of L.units) el("rect", {x:u.x, y:L.body[1]+8, width:u.w, height:L.body[3]-16, fill:"none", stroke:"rgba(233,236,241,.7)", "stroke-width":1.3, "stroke-dasharray":"6 4"});
+for (const name in L.probes) {
+  const p = L.probes[name], label = name.replace(" (occupied)", "");
+  el("circle", {cx:p[0], cy:p[1], r:3.6, fill:"#05070A", stroke:"#fff", "stroke-width":1.4});
+  const w = label.length * 6.2 + 12;
+  el("rect", {x:p[0] + 7, y:p[1] - 19, width:w, height:15, rx:4, fill:"rgba(5,7,10,.82)", stroke:"rgba(255,255,255,.25)"});
+  txt(p[0] + 13, p[1] - 8, label, {"font-size":10, fill:"#E9ECF1"});
+}
 // side
 const sb = L.side_body;
-el("rect", {x:sb[0], y:sb[1], width:sb[2], height:sb[3], rx:10, fill:"#f6f7f9", stroke:"#3d4450"});
+el("rect", Object.assign({x:sb[0], y:sb[1], width:sb[2], height:sb[3]}, BODY));
 const sideCells = L.side.map(p => el("rect", {x:p[0], y:p[1], width:p[2], height:p[3]}));
-txt(sb[0], sb[1] - 8, "Side section (mean across the width), height stretched x1.6", {"font-weight":600});
-for (const u of L.units) { el("rect", {x:u.x, y:sb[1]+2, width:u.w, height:14, rx:3, fill:"#6b7a90"}); }
-const sideDoors = L.doors.map(d => el("rect", {x:d.x, y:d.side_y - d.side_h, width:d.w, height:d.side_h, fill:"none", stroke:"#f2b36b", "stroke-width":2, "stroke-dasharray":"4 3"}));
-// HUD + colour bar
-const hudY = sb[1] + sb[3] + 26;
-const hud = txt(sb[0], hudY, "", {"font-size":15, "font-weight":600});
-const hud2 = txt(sb[0], hudY + 20, "", {"font-size":13});
-const barX = sb[0] + 170, barW = 320, barY = hudY + 40, bar = [];
-for (let k = 0; k < 40; k++) bar.push(el("rect", {x:barX + barW*k/40, y:barY, width:barW/40 + 0.5, height:10}));
-const barLbl = [0,1,2,3,4].map(k => txt(barX + barW*k/4, barY + 24, "", {"text-anchor":"middle", "font-size":11}));
-const barName = txt(barX - 8, barY + 9, "", {"text-anchor":"end"});
+txt(sb[0], sb[1] - 12, "SIDE SECTION · MEAN ACROSS THE WIDTH · HEIGHT ×1.6", {"class":"hd"});
+for (const [y, n] of L.layers) txt(sb[0] - 8, y + 3, n, {"class":"hd", "text-anchor":"end"});
+for (const u of L.units) { el("rect", {x:u.x, y:sb[1]+3, width:u.w, height:14, rx:3, fill:"rgba(233,236,241,.16)", stroke:"rgba(233,236,241,.4)"}); txt(u.x + u.w/2, sb[1] + 13.5, u.name, {"text-anchor":"middle", "font-size":9.5, fill:"rgba(233,236,241,.85)"}); }
+const sideDoors = L.doors.map(d => el("rect", {x:d.x, y:d.side_y - d.side_h, width:d.w, height:d.side_h, fill:"none", "stroke-width":2, "stroke-dasharray":"4 3"}));
 
-let q = "T", idx = 0, playing = false, last = null, clock = 0;
-const scrub = document.getElementById("scrub"); scrub.max = F.t.length - 1;
+// controls
+let q = "T", idx = 0, playing = false, last = null, clock = 0, speed = 30;
+const scrub = document.getElementById("scrub"); scrub.max = N - 1;
 function fmt(t){const m = Math.floor(t/60), s = Math.round(t%60); return m + ":" + String(s).padStart(2,"0");}
+document.getElementById("dur").textContent = "/ " + fmt(D.duration);
+function group(id, items, on, cb){
+  const box = document.getElementById(id);
+  items.forEach(([v, label]) => {
+    const b = document.createElement("button"); b.textContent = label; b.setAttribute("role", "radio");
+    const set = () => { [...box.children].forEach(c => {c.classList.remove("on"); c.setAttribute("aria-checked", "false");}); b.classList.add("on"); b.setAttribute("aria-checked", "true"); };
+    if (v === on) set();
+    b.onclick = () => { set(); cb(v); };
+    box.appendChild(b);
+  });
+}
+group("speed", [[10,"×10"],[30,"×30"],[60,"×60"],[120,"×120"]], 30, v => { speed = v; });
+group("qty", [["T","Temperature"],["C","CO₂"]], "T", v => { q = v; draw(); });
+// timeline: door openings as heat marks
+(function(){
+  const tl = document.getElementById("tl"), T0 = F.t[0], T1 = F.t[N-1] || 1;
+  let start = null;
+  for (let n = 0; n <= N; n++) {
+    const open = n < N && F.doors[n];
+    if (open && start === null) start = n;
+    if (!open && start !== null) {
+      const a = (F.t[start] - T0) / (T1 - T0) * 100, b = (F.t[Math.min(n, N-1)] - T0) / (T1 - T0) * 100;
+      const s = document.createElement("div"); s.className = "seg"; s.style.left = a + "%"; s.style.width = Math.max(b - a, 0.6) + "%";
+      tl.insertBefore(s, tl.querySelector("input")); start = null;
+    }
+  }
+  const ticks = document.getElementById("ticks");
+  for (let k = 0; k <= 5; k++) { const s = document.createElement("span"); s.textContent = fmt(T0 + (T1 - T0) * k / 5); ticks.appendChild(s); }
+})();
+const bar = document.getElementById("bar"), barT = document.getElementById("barT");
 function draw(){
   const sc = D.scales[q], P = F[q + "_plan"][idx], S = F[q + "_side"][idx];
   planCells.forEach((c, n) => c.setAttribute("fill", colour(sc, P[n])));
@@ -183,40 +293,48 @@ function draw(){
   const open = F.doors[idx];
   L.doors.forEach((d, n) => {
     const on = open === "both" || open === d.side;
-    doorRects[n].setAttribute("fill", on ? "#ffffff" : "#f2b36b");
-    doorRects[n].setAttribute("stroke", on ? "#dc2626" : "#3d4450");
+    doorRects[n].setAttribute("fill", on ? "#FF5A2E" : "rgba(255,90,46,.28)");
+    doorRects[n].setAttribute("stroke", on ? "#FFB49C" : "#FF5A2E");
     arrows[n].setAttribute("visibility", on ? "visible" : "hidden");
-    sideDoors[n].setAttribute("stroke", on && (d.side === "left" || open === "both") ? "#dc2626" : "#f2b36b");
+    sideDoors[n].setAttribute("stroke", on && (d.side === "left" || open === "both") ? "#FF5A2E" : "rgba(255,90,46,.45)");
   });
-  hud.textContent = "t = " + fmt(F.t[idx]) + "   " + (open ? "DOORS OPEN (" + open + ")" : "doors closed")
-    + "   occupied mean " + F.mean[idx].toFixed(1) + " °C (setpoint " + D.setpoint + ")";
-  hud.setAttribute("fill", open ? "#b91c1c" : "#1f2937");
-  hud2.textContent = "unit capacity " + Math.round(F.load[idx]*100) + " %   ·   passengers " + Math.round(F.occ[idx]*100) + " % of design   ·   outside " + D.T_out + " °C   ·   red arrow: hot air in (top), blue: cool air out (bottom)";
-  bar.forEach((b, k) => b.setAttribute("fill", colour(sc, sc.lo + (sc.hi - sc.lo)*k/40)));
-  barLbl.forEach((b, k) => b.textContent = (sc.lo + (sc.hi - sc.lo)*k/4).toFixed(q === "T" && sc.hi - sc.lo < 8 ? 1 : 0));
-  barName.textContent = sc.label + " [" + sc.unit + "]";
+  document.getElementById("clock").textContent = fmt(F.t[idx]);
+  const st = document.getElementById("state");
+  st.className = "state" + (open ? " open" : "");
+  document.getElementById("stateText").textContent = open ? "Doors open · " + open + (open === "both" ? " sides" : " side") : "Doors closed";
+  const mean = F.mean[idx], hm = document.getElementById("hMean");
+  hm.innerHTML = mean.toFixed(1) + "<small>°C</small>"; hm.className = "v" + (mean > D.setpoint + 2 ? " hot" : "");
+  document.getElementById("hSp").innerHTML = D.setpoint + "<small>°C</small>";
+  document.getElementById("hLoad").innerHTML = Math.round(F.load[idx]*100) + "<small>%</small>";
+  document.getElementById("hOcc").innerHTML = Math.round(F.occ[idx]*100) + "<small>% of design</small>";
+  document.getElementById("hOut").innerHTML = D.T_out + "<small>°C</small>";
+  bar.style.background = "linear-gradient(90deg," + sc.stops.join(",") + ")";
+  const dec = (q === "T" && sc.hi - sc.lo < 8) ? 1 : 0;
+  barT.innerHTML = [0,1,2,3,4].map(k => "<span>" + (sc.lo + (sc.hi - sc.lo)*k/4).toFixed(dec) + "</span>").join("");
+  document.getElementById("barName").textContent = sc.label + " · " + sc.unit;
   scrub.value = idx;
+  document.getElementById("prog").style.width = (idx / Math.max(N - 1, 1) * 100) + "%";
 }
+const playBtn = document.getElementById("play");
+function setPlay(on){ playing = on; playBtn.textContent = on ? "❚❚ Pause" : "▶ Play"; playBtn.setAttribute("aria-label", on ? "Pause" : "Play"); }
 function tick(ts){
   if (!playing) return;
   if (last !== null) {
-    const sp = +document.getElementById("speed").value;
-    clock += (ts - last)/1000*sp;
-    while (idx < F.t.length - 1 && F.t[idx+1] <= clock) idx++;
-    if (idx >= F.t.length - 1) { playing = false; document.getElementById("play").textContent = "▶ Play"; }
+    clock += (ts - last)/1000*speed;
+    while (idx < N - 1 && F.t[idx+1] <= clock) idx++;
+    if (idx >= N - 1) setPlay(false);
     draw();
   }
   last = ts; requestAnimationFrame(tick);
 }
-document.getElementById("play").onclick = () => {
-  playing = !playing; last = null;
-  if (playing && idx >= F.t.length - 1) idx = 0;
+playBtn.onclick = () => {
+  setPlay(!playing); last = null;
+  if (playing && idx >= N - 1) idx = 0;
   clock = F.t[idx];
-  document.getElementById("play").textContent = playing ? "❚❚ Pause" : "▶ Play";
   if (playing) requestAnimationFrame(tick);
 };
-scrub.oninput = () => { idx = +scrub.value; draw(); };
-document.getElementById("qty").onchange = e => { q = e.target.value; draw(); };
+scrub.oninput = () => { idx = +scrub.value; clock = F.t[idx]; draw(); };
+document.addEventListener("keydown", e => { if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); playBtn.click(); } });
 draw();
-</script>
+</script></body></html>
 """

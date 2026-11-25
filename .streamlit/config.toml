@@ -1,10 +1,86 @@
+# Look of the interface. Two themes: the app follows the Windows light/dark
+# setting; switch any time in the menu (top right, the three dots).
+# Fonts are bundled in ui/static/fonts (SIL Open Font License, see there).
+
 [theme]
-base = "light"
-primaryColor = "#1f6feb"
+font = "Geist, sans-serif"
+headingFont = "Geist, sans-serif"
+codeFont = "Geist Mono, monospace"
+baseFontSize = 15
+baseRadius = "0.85rem"
+buttonRadius = "full"
+showWidgetBorder = true
+metricValueFontSize = "2rem"
+
+[[theme.fontFaces]]
+family = "Geist"
+url = "app/static/fonts/geist.woff2"
+weight = "100 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Geist Mono"
+url = "app/static/fonts/geist-mono.woff2"
+weight = "100 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Unbounded"
+url = "app/static/fonts/unbounded.woff2"
+weight = "200 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Instrument Serif"
+url = "app/static/fonts/instrument-serif-italic.woff2"
+weight = "400"
+style = "italic"
+
+[theme.dark]
+backgroundColor = "#050607"
+secondaryBackgroundColor = "#111418"
+textColor = "#ECEEF1"
+primaryColor = "#7CD5FF"
+linkColor = "#7CD5FF"
+borderColor = "#23272E"
+dataframeBorderColor = "#1B1F25"
+dataframeHeaderBackgroundColor = "#0C0F12"
+dataframeHeaderTextColor = "#8B93A1"
+redColor = "#FF5A4E"
+orangeColor = "#FF7A45"
+yellowColor = "#FFC24B"
+greenColor = "#3EE08F"
+blueColor = "#7CD5FF"
+violetColor = "#A08CFF"
+grayColor = "#8B93A1"
+chartCategoricalColors = ["#ECEEF1", "#7CD5FF", "#FF6A3D", "#A08CFF", "#FFC24B", "#3EE08F", "#8B93A1"]
+
+[theme.light]
+backgroundColor = "#F2F0EB"
+secondaryBackgroundColor = "#E8E5DE"
+textColor = "#0C0D0F"
+primaryColor = "#0A78C2"
+linkColor = "#0A68A8"
+borderColor = "#D6D2C8"
+dataframeBorderColor = "#DEDAD1"
+dataframeHeaderBackgroundColor = "#E9E6DF"
+dataframeHeaderTextColor = "#5C6068"
+redColor = "#D7362B"
+orangeColor = "#E2541F"
+yellowColor = "#B57F00"
+greenColor = "#12A05C"
+blueColor = "#0A78C2"
+violetColor = "#6B4FE0"
+grayColor = "#6B6F76"
+chartCategoricalColors = ["#0C0D0F", "#0A78C2", "#E2401F", "#6B4FE0", "#B57F00", "#12A05C", "#6B6F76"]
 
 [server]
 headless = true
 runOnSave = true
+enableStaticServing = true
+
+[client]
+toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false

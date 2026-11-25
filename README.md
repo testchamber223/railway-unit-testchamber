@@ -34,6 +34,9 @@ pip install -r requirements.txt
 pytest
 ```
 
+Open the interface with `streamlit run ui/app.py` (or double-click
+`ui/run_ui.bat` on Windows); see *The interface* in `docs/README.md`.
+
 ## Evidence rules
 
 `evidence/evidence.csv` columns:

@@ -28,11 +28,13 @@ figures not legible in that copy, so readings of them are flagged):
 
 READING A VALUE
   The zonal model has one value per cell (about 1 m x 1/3 width x 3 layers).
-  A probe reads: along the coach, linear between cell centres; across, the
-  cell it is in; in height, linear between layer centres (0.25 m, 1.1 m,
-  upper-layer centre), constant beyond the outer centres. 1.1 m is exactly
-  the occupied-layer centre; 0.1 m reads the floor layer. Vertical detail
-  finer than the three layers needs CFD.
+  A probe reads it with core.cellfield: trilinear between cell centres
+  (along the coach; across, between the left / aisle / right centres; in
+  height, between 0.25 m, 1.1 m and the upper-layer centre), constant beyond
+  the outer centres. The 3D view colours its slices with the same rule, so a
+  sensor and the colour under it agree. 1.1 m is exactly the occupied-layer
+  centre; 0.1 m reads the floor layer. Vertical detail finer than the three
+  layers needs CFD.
 """
 
 from __future__ import annotations
@@ -41,7 +43,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from core.airflow import Z_EDGES, AirflowResult, make_grid
+from core import cellfield
+from core.airflow import AirflowResult
 from core.coach_geometry import CoachGeometry
 from evidence.registry import Registry
 
@@ -206,29 +209,8 @@ def uic553_1(g: CoachGeometry, control_sensor: str = "return_air",
 # ==========================================================================
 
 def _weights(g: CoachGeometry, p: Probe, nx: int):
-    """[(i, j, k, w)] cell weights for one probe (see module docstring)."""
-    grid = make_grid(g)
-    dx = g.int_length / nx
-    xc = grid.x0 + (np.arange(nx) + 0.5) * dx
-    x = min(max(p.x, xc[0]), xc[-1])
-    i1 = int(np.searchsorted(xc, x))
-    i1 = min(max(i1, 1), nx - 1)
-    i0 = i1 - 1
-    fx = (x - xc[i0]) / (xc[i1] - xc[i0])
-    iw = g.int_width
-    j = 0 if p.y > iw / 6 else (2 if p.y < -iw / 6 else 1)
-    zc = [0.5 * (Z_EDGES[0] + Z_EDGES[1]), 0.5 * (Z_EDGES[1] + Z_EDGES[2]),
-          0.5 * (Z_EDGES[2] + g.int_height)]
-    z = min(max(p.z, zc[0]), zc[2])
-    k1 = 1 if z <= zc[1] else 2
-    k0 = k1 - 1
-    fz = (z - zc[k0]) / (zc[k1] - zc[k0])
-    out = []
-    for i, wx in ((i0, 1 - fx), (i1, fx)):
-        for k, wz in ((k0, 1 - fz), (k1, fz)):
-            if wx * wz > 0:
-                out.append((i, j, k, wx * wz))
-    return out
+    """[(i, j, k, w)] cell weights for one probe (core.cellfield, shared with the 3D view)."""
+    return cellfield.weights(g, nx, p.x, p.y, p.z)
 
 
 def read_field(g: CoachGeometry, field3: np.ndarray, p: Probe) -> float:

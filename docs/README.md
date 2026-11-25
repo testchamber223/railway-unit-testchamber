@@ -705,6 +705,13 @@ basis until the operator's timetable is available).
 - Outputs: probes (door zone, mid-car, return air), unit capacity, coil and
   door heat, CO2, per-stop rise and recovery time, and frames every 5 s for
   the animation (step E uses the same frames in 3D).
+- Rise at a stop (`TransientResult.stop_rises`, `stop_windows`): occupied
+  mean from just before the doors open to its peak, looking until the next
+  stop opens or two minutes after the doors close, whichever comes first.
+  (Before 25.11.2026 the window ran two minutes past the doors closing even
+  when the next stop had already opened, so with stops every two minutes a
+  stop could be charged with the next one's peak; the screen table and the
+  metric now use the same window: tests/test_transient.py.)
 
 ## Virtual sensors (step D)
 
@@ -722,10 +729,123 @@ basis until the operator's timetable is available).
 
 Not placed: App. G (three most unfavourable seats by air velocity, E-133)
 needs air speeds (CFD). EN 13129 and EN 14750-1 layouts and comfort limits
-wait for the standard text. A sensor reads the cell model linearly along the
-coach and between layer centres in height (0.25 m, 1.1 m, upper centre);
-outputs: Tim, spread of the 1.1 m points, head minus ankle, unit sensor minus
-Tim, and the same sensors over a time run (tests/test_probes.py).
+wait for the standard text. A sensor reads the cell model with
+`core/cellfield.py`: linear between cell centres along the coach, across the
+width (left / aisle / right centres) and in height (0.25 m, 1.1 m, upper
+centre), constant beyond the outermost centres -- the 3D view colours its
+slices with the same rule; outputs: Tim, spread of the 1.1 m points, head
+minus ankle, unit sensor minus Tim, and the same sensors over a time run
+(tests/test_probes.py).
+
+## 3D air view (step E)
+
+Screen *3D air view*. `ui/scene3d.py` packs a run (a station-stop scenario
+from `core/transient.py`, or a steady state from `core/airflow.py`) into one
+self-contained HTML page; `ui/assets/viewer3d.js` draws it with three.js r149
+(MIT, vendored in `ui/assets` with its licence; works offline, also as a
+download). **Nothing in the view is drawn by eye -- every colour and movement is
+one of the models' numbers:**
+
+| What you see | Where it comes from |
+|---|---|
+| body, doors, windows, seats, roof units, outlets, return grilles | `core/coach_geometry.py` (type templates, to be replaced by EOG drawings) |
+| colour of the slices (temperature, CO2, air age) | the cell values, trilinear between cell centres (`core/cellfield.py`, the same rule as the sensors); *Model cells* shows the raw cells |
+| air particles | `core/tracers.py`, ported line by line to the browser (below) |
+| door exchange (arrows, inflowing parcels, HUD) | Brown & Solvason as in `core/transient.py`; the run's own value per door and frame |
+| air age | `core/ventilation.py` (below) |
+| sensors | `core/probes.py` (UIC 553-1 / ISO 7726), hover shows reading and evidence |
+| number of passengers | occupancy x design load of the scenario at each moment |
+
+**Air movement as a field** (`core/flowfield.py`). The model's net face flows
+become a velocity field by staggered (MAC) interpolation (Harlow & Welch 1965,
+Phys. Fluids 8, 2182): inside a cell each component is linear between the two
+faces in its direction, so the divergence of the field in a cell is exactly the
+cell's source minus sink. Each mixing conductance G is the same exchange as
+Fickian diffusion with D = G d / (rho A).
+
+**Air particles** (`core/tracers.py`). Each stands for the same mass of air.
+They leave each outlet in proportion to its supply share and fly to the cells
+where the model deposits that air (layer from the jet reach, column from the
+outlet); they move with the mean field plus a Langevin turbulent velocity
+(Thomson 1987, J. Fluid Mech. 180, 529-556, well-mixed condition, with the
+model's D and T_L = 1 s, E-134); they leave by the return grilles and leakage at
+the cell's rate; an open door swaps rho Q each way with the cells around it,
+using the same weights as `core/transient.py` (inflow through the upper half
+when the outside is warmer). Each particle carries its age and origin (unit,
+door, already inside).
+
+**Age of air** (`core/ventilation.py`). Local mean age of supply air
+(Sandberg 1981, Building and Environment 16(2), 123-135; ISO 16000-8): the
+age obeys the model's own transport, M tau = m_air, with age 0 in the supply
+(E-135). Air change effectiveness E = tau_n / <tau>_occupied layer (ANSI/ASHRAE
+129, E-136) and air exchange efficiency eps_a = tau_n / (2 <tau>). Demo unit,
+40 degC, 800 W/m2, doors closed:
+
+| Coach type | tau_n (cabin air / supply) | mean age, occupied layer | E (1 = perfect mixing) | eps_a |
+|---|---|---|---|---|
+| intercity coach | 74.9 s | 78.3 s | 0.96 | 48 % |
+| metro car | 28.7 s | 29.8 s | 0.97 | 48 % |
+| suburban EMU car | 34.3 s | 35.7 s | 0.96 | 48 % |
+
+Ceiling supply with strong jet mixing is close to perfect mixing, the floor
+layer gets supply air last; Ansys can compute the same age field (Fluent
+user-defined scalar) for the calibration in step F.
+
+**Verification** (`tests/test_flowfield.py`, `test_ventilation.py`,
+`test_tracers.py`, `test_scene3d.py`, `test_viewer3d_browser.py` -- the last one
+runs the page in Chromium and is skipped where Playwright is not installed):
+
+| Check | Criterion | Achieved |
+|---|---|---|
+| flow field: net outflow of every cell = source - sink (all types) | < 1e-12 kg/s | 3.5e-15 kg/s |
+| velocity on a face = face flow / (rho A); D = G d / (rho A) | 1e-6 rel. | pass |
+| outflow-weighted age of the air leaving = tau_n (exact identity) | 1e-9 rel. | pass |
+| perfect-mixing limit: uniform age = tau_n, E = 1, eps_a = 50 % | 1e-4 rel. | pass |
+| browser vs Python at 250-400 random points: velocity / diffusivity / temperature | 1e-9 m/s, 1e-6 m2/s, 1e-4 K | identical / 4e-8 / 1.5e-6 K |
+| sensor reading (Python) vs the colour under it (browser) | 0.011 K (data rounded to 0.01 K) | 0.008 K |
+| door exchange in the browser vs the run | 1e-6 m3/s | identical |
+| particles stay spread like the air mass, doors closed (6000, 70 s) | - | within 2.2 % per layer and column |
+| same with the doors of one side open (0.5 m3/s each) | - | within 4.2 % |
+| particles' mean age vs the model's age, per layer | - | 0.997 to 1.054 |
+| browser CPU work per frame, 5000 particles | < 16 ms (60 fps) | about 5 ms |
+
+**Display-only values** (not model inputs; said so in the view's *What you
+see* panel): jet flight speeds 1.2 / 0.5 / 1.5 m/s (slot / perforated / nozzle,
+only how long a jet is visible), a parcel's temperature mixing to the local
+value in 3 s, door leaves sliding in 2.5 s, the moving track (11 m/s between
+stops), passengers walking at 1.1 m/s, seat order and standing places (near the
+doors first, up to about 9 people/m2 for crush loads), passenger shapes.
+
+## The interface (ui/)
+
+`streamlit run ui/app.py` (or double-click `ui/run_ui.bat`). The interface only
+shows what `core/` computes; no physics lives in `ui/`.
+
+| File | What it does |
+|---|---|
+| `ui/app.py` | page set-up, top navigation, eight screens |
+| `ui/kit.py` | the look: one stylesheet and small HTML blocks (statement header, KPI strip, gauges, chips, tables, figures) |
+| `ui/models.py` | runs of the models for the screens, each set-up solved once and kept; the default set-ups are solved in the background when the app opens |
+| `ui/setup.py` | set-up panels shared by screens (coach choice, the steady operating point used by Air distribution, Sensors and 3D) |
+| `ui/drawing.py`, `ui/airviz.py` | coach drawings and air maps as inline SVG, coloured from the theme |
+| `ui/anim.py` | 2D playback of a time run (Doors & stops) |
+| `ui/scene3d.py`, `ui/assets/` | 3D air view |
+| `ui/views/*.py` | one file per screen |
+| `ui/static/` | fonts (Geist, Geist Mono, Unbounded, Instrument Serif; SIL Open Font License) and the overview images |
+| `.streamlit/config.toml` | light and dark theme, fonts |
+
+Rules the screens follow:
+
+- Every number on a screen is read from a model result, a card, the evidence
+  register or a saved run; headlines are written from those numbers.
+- Light and dark theme: the app follows the computer's setting; switch in the
+  menu (three dots, top right): System, Light or Dark. Drawings take their
+  colours from the theme; the data colour scales are the same in 2D and 3D.
+- Inputs live in set-up panels: nothing is solved until *Solve* / *Run* is
+  pressed, and a solved set-up is kept, so going back is instant. Values stay
+  when moving between screens.
+- `tests/test_ui_pages.py` opens every screen with Streamlit's AppTest and runs
+  the seven tests through the Run screen.
 
 ## Known limitations
 
@@ -806,6 +926,17 @@ Tim, and the same sensors over a time run (tests/test_probes.py).
     figures (diagonal, seat symbols to confirm); EN 13129 / EN 14750-1 layouts and
     comfort limits are not in yet; vertical differences come from the three-layer
     model.
+28. The 3D view shows the zonal model, not CFD: inside a cell the air movement
+    is interpolated from the cell-to-cell flows, supply jets are drawn as
+    straight schematic paths, and local air speeds (draught near outlets) are
+    not resolved -- that needs CFD (step F).
+29. The air-age field is for doors closed (steady flows). During a stop the
+    door air shows only in the particles' own ages and origins.
+30. The particles always move in real time; when the timeline runs faster
+    than 1x, the air motion is a live sample of the current state (tick
+    *real time at doors* to watch each door opening in real time).
+31. The 3D view needs WebGL; it is tested in Chromium (headless, software
+    rendering). The page is about 1-2.5 MB.
 
 ## Open evidence items
 
@@ -962,3 +1093,10 @@ and control type) are reported by `UnitCard.report()`.
 | E-130 | Head measuring height, seated | 1.1 m | literature | ISO 7726:1998 (via Hodder, REHVA Journal) | confirm against the ISO 7726 table itself |
 | E-131 | Head measuring height, standing | 1.7 m | literature | ISO 7726:1998 (via Hodder, REHVA Journal) | confirm against the ISO 7726 table itself |
 | E-125 | de Vahl Davis benchmark Prandtl number | 0.71 | literature | de Vahl Davis 1983, Int. J. Numer. Methods Fluids 3, 249-264 / page to confirm | clause to confirm |
+
+**Team (3D view and ventilation)**
+
+| ID | Item | Value | Status | Source / clause | What is open |
+|---|---|---|---|---|---|
+| E-134 | Lagrangian time scale of the air particles (3D view) | 1.0 s | assumption | - | typical room-air value; affects only how wiggly a particle path looks, not where the air goes over times much longer than T_L |
+| E-136 | Air change effectiveness definition | tau_n / mean age in the breathing zone | standard | ANSI/ASHRAE Standard 129-1997 (RA 2002) | definition read from a secondary source (DesignBuilder documentation); confirm against the standard text |
