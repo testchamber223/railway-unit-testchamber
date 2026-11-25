@@ -133,6 +133,10 @@ class CoachGeometry:
     returns: tuple[ReturnGrille, ...]
     vestibule_length: float
     basis: dict[str, str] = field(default_factory=dict)
+    # "walls": a whole car with two end walls (default). "symmetry": a slice of the
+    # cabin (a bay, build_bay) whose ends are symmetry planes: no end walls, so no
+    # end-wall area in the envelope or in the cells beside the ends.
+    ends: Literal["walls", "symmetry"] = "walls"
 
     # ---- derived quantities (single source of truth) ----------------------
     @property
@@ -172,8 +176,11 @@ class CoachGeometry:
 
     @property
     def envelope_area_Ae(self) -> float:
-        """Exterior developed surface: roof + floor + 2 sides + 2 ends (box body)."""
-        return 2 * self.roof_area + 2 * self.side_area + 2 * self.end_area
+        """Exterior developed surface: roof + floor + 2 sides + 2 ends (box body).
+
+        A bay with symmetry ends (ends="symmetry") has no end walls."""
+        ends = 2 * self.end_area if self.ends == "walls" else 0.0
+        return 2 * self.roof_area + 2 * self.side_area + ends
 
     @property
     def door_count(self) -> int:
@@ -299,6 +306,9 @@ class CoachTypeParams(_P):
 # generator
 # --------------------------------------------------------------------------
 
+SEAT_DEPTH = 0.5      # m of floor a longitudinal bench takes (build_coach, build_bay)
+
+
 def _door_positions(p: CoachTypeParams, L: float) -> list[float]:
     d = p.doors
     if d.per_side == 0:
@@ -371,7 +381,7 @@ def build_coach(p: CoachTypeParams) -> CoachGeometry:
 
     # standing floor: transverse -> the aisle only; longitudinal -> between the benches;
     # plus the floor in front of every door / vestibule
-    seat_depth = 0.5
+    seat_depth = SEAT_DEPTH
     if sp.layout == "transverse_2+2":
         seated_floor = sum(g.x1 - g.x0 for g in seats if g.side == "left")
         standing = seated_floor * p.passengers.aisle_width
@@ -420,6 +430,85 @@ def build_coach(p: CoachTypeParams) -> CoachGeometry:
         units=units, duct_type=dp.type, outlets=tuple(outlets), returns=returns,
         vestibule_length=p.vestibule_length, basis=dict(p.basis),
     )
+
+
+def build_bay(p: CoachTypeParams, x_centre: float, length: float,
+              unit_name: str = "bay supply") -> CoachGeometry:
+    """One bay of a coach type: a slice [x_centre - length/2, x_centre + length/2]
+    of the interior with symmetry ends (CFD Case 2).
+
+    Geometry rules only (the model equations are the full coach's):
+
+    * the slice must lie inside the interior and must not cut a door (a bay has
+      no doors);
+    * exterior length = interior length = bay length, so the end walls drop out
+      (ends="symmetry"); width and height are the coach's;
+    * windows and seat groups are clipped to the slice (seats in proportion to
+      the clipped length, rounded); the standing floor follows build_coach's rule
+      for the clipped length;
+    * one supply "unit" (unit_name) at the bay centre feeds all outlets in the
+      slice; outlets at the same lateral position are merged into one outlet over
+      the bay, so the supply is spread evenly along it (duct_nonuniformity has no
+      effect inside a bay); the bay's share of the real unit's airflow is set by
+      whoever supplies the air (core.learn.supply.PrescribedSupplyUnit);
+    * its own return grille at the bay centre (same area as one unit's grille).
+
+    x in the bay runs from 0 at the bay start.
+    """
+    full = build_coach(p)
+    xb0, xb1 = x_centre - length / 2, x_centre + length / 2
+    xi0 = (full.ext_length - full.int_length) / 2
+    if length <= 0 or xb0 < xi0 - 1e-9 or xb1 > xi0 + full.int_length + 1e-9:
+        raise ValueError(f"bay {xb0:g}..{xb1:g} m is not inside the interior "
+                         f"{xi0:g}..{xi0 + full.int_length:g} m")
+    cut = [d for d in full.doors if _overlap_len(d.x0, d.x1, xb0, xb1) > 0]
+    if cut:
+        raise ValueError(f"bay {xb0:g}..{xb1:g} m cuts a door at x = {cut[0].x:g} m; "
+                         "a bay has no doors")
+
+    windows = tuple(Window(w.side, max(w.x0, xb0) - xb0, min(w.x1, xb1) - xb0, w.z0, w.z1)
+                    for w in full.windows if _overlap_len(w.x0, w.x1, xb0, xb1) > 0)
+    seats = []
+    for sg in full.seats:
+        ov = _overlap_len(sg.x0, sg.x1, xb0, xb1)
+        n = int(round(sg.seats * ov / (sg.x1 - sg.x0))) if ov > 0 else 0
+        if n:
+            seats.append(SeatGroup(sg.kind, sg.side, max(sg.x0, xb0) - xb0,
+                                   min(sg.x1, xb1) - xb0, n))
+    seated = sum(s.x1 - s.x0 for s in seats if s.side == "left")
+    iW = full.int_width
+    if p.seats.layout == "transverse_2+2":
+        standing = seated * p.passengers.aisle_width
+    else:
+        standing = seated * (iW - 2 * SEAT_DEPTH)
+    standing = max(standing + max(length - seated, 0.0) * iW, 0.0)
+
+    up = p.units
+    unit = RoofUnit(unit_name, length / 2, min(up.length, length), up.width)
+    merged: dict[tuple, list[float]] = {}
+    for o in full.outlets:
+        if _overlap_len(o.x0, o.x1, xb0, xb1) > 0:
+            key = (o.kind, o.y, o.z)
+            a, b = max(o.x0, xb0) - xb0, min(o.x1, xb1) - xb0
+            lo, hi = merged.get(key, [a, b])
+            merged[key] = [min(lo, a), max(hi, b)]
+    outlets = tuple(Outlet(k[0], v[0], v[1], k[1], k[2], unit_name) for k, v in merged.items())
+    returns = (ReturnGrille(length / 2, 0.0, full.int_height, p.duct.return_area, unit_name),)
+    basis = {**full.basis,
+             "bay": (f"{length:g} m bay of {full.name} centred at x = {x_centre:g} m, "
+                     "symmetry ends (core.coach_geometry.build_bay)")}
+    return CoachGeometry(
+        type_id=f"{p.type_id}_bay", name=f"{full.name} (bay {length:g} m)",
+        category=full.category, ext_length=length, ext_width=full.ext_width,
+        ext_height=full.ext_height, int_length=length, int_width=iW,
+        int_height=full.int_height, doors=(), windows=windows, seats=tuple(seats),
+        standing_area=round(standing, 2), standing_density=full.standing_density,
+        units=(unit,), duct_type=full.duct_type, outlets=outlets, returns=returns,
+        vestibule_length=0.0, basis=basis, ends="symmetry")
+
+
+def _overlap_len(a0: float, a1: float, b0: float, b1: float) -> float:
+    return max(0.0, min(a1, b1) - max(a0, b0))
 
 
 def available_types() -> list[str]:

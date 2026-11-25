@@ -1,0 +1,59 @@
+id: door_metro_stops
+title: Metro car, two 30 s station stops (MANUFACTURED)
+kind: door_event
+status: manufactured
+source:
+  text: 'MANUFACTURED twin: model output (core.learn.predict) at a hidden parameter set plus Gaussian
+    noise with the stated sigma. Synthetic, NOT real data.'
+  references: []
+coach:
+  type: metro_car
+unit:
+  card: demo_roof_unit
+  pack: demo_pack
+conditions:
+  T_out:
+    user_defined: 40.0
+    unit: degC
+    note: manufactured twin input (user-defined, not real)
+  RH_out:
+    user_defined: 40.0
+    unit: '%'
+    note: manufactured twin input (user-defined, not real)
+  solar:
+    user_defined: 800.0
+    unit: W/m2
+    note: manufactured twin input (user-defined, not real)
+  sunny_side: left
+  occupancy:
+    user_defined: 1.0
+    unit: '-'
+    note: manufactured twin input (user-defined, not real)
+  setpoint:
+    user_defined: 26.0
+    unit: degC
+    note: manufactured twin input (user-defined, not real)
+timetable:
+  duration:
+    user_defined: 600.0
+    unit: s
+    note: manufactured twin input (user-defined, not real)
+  stops:
+  - t:
+      user_defined: 120.0
+      unit: s
+      note: manufactured twin input (user-defined, not real)
+    dwell:
+      user_defined: 30.0
+      unit: s
+      note: manufactured twin input (user-defined, not real)
+    side: right
+  - t:
+      user_defined: 360.0
+      unit: s
+      note: manufactured twin input (user-defined, not real)
+    dwell:
+      user_defined: 30.0
+      unit: s
+      note: manufactured twin input (user-defined, not real)
+    side: right

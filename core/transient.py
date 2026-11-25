@@ -112,6 +112,13 @@ class Outside(_M):
     sunny_side: Literal["left", "right"] = "left"
 
 
+class InitialState(_M):
+    """A uniform start (e.g. a coach soaked in the sun before a pull-down)."""
+
+    T_C: float = Field(ge=-40, le=70)
+    RH: float = Field(ge=0.0, le=1.0)
+
+
 class Scenario(_M):
     name: str
     description: str = ""
@@ -124,6 +131,10 @@ class Scenario(_M):
     initial_occupancy: float = Field(1.0, ge=0, le=2.0)
     stops: list[Stop] = Field(default_factory=list)
     pattern: StopPattern | None = None
+    # None (default): start from the steady state with the doors closed. Given:
+    # air and interior mass start uniform at T_C, humidity from RH, CO2 at the
+    # outside level (Conditions.co2_out_ppm) -- a pull-down from a soak.
+    initial: InitialState | None = None
 
     @model_validator(mode="after")
     def _check(self):
@@ -347,11 +358,17 @@ def simulate(g: CoachGeometry, units: dict[str, DXUnit], sc: Scenario,
              part_load: float | None = None,
              envelope: dict | None = None,
              params: AirModelParams | None = None, dyn: DynParams | None = None,
-             frame_every_s: float = 5.0) -> TransientResult:
+             frame_every_s: float = 5.0, refresh_buoyancy: bool = False) -> TransientResult:
     """Run a scenario. Give ``controls`` (one ControlParams per unit) for thermostat
-    control, or ``part_load`` for a fixed capacity (verification)."""
+    control, or ``part_load`` for a fixed capacity (verification).
+
+    refresh_buoyancy (only with ``sc.initial``): recompute the buoyant overturning
+    G_b from the current field every step instead of freezing it at the start --
+    a pull-down from a uniform soak starts with no layering at all."""
     if (controls is None) == (part_load is None):
         raise ValueError("give either controls (thermostat) or a fixed part_load")
+    if refresh_buoyancy and sc.initial is None:
+        raise ValueError("refresh_buoyancy is only used with a scenario 'initial' state")
     dyn = dyn or DynParams()
     envelope = envelope or {}
     o = sc.outside
@@ -359,22 +376,37 @@ def simulate(g: CoachGeometry, units: dict[str, DXUnit], sc: Scenario,
                     occupancy=sc.initial_occupancy, **envelope)
     warnings: list[str] = []
 
-    # ---- initial state: steady, doors closed --------------------------------
-    if part_load is not None:
-        r0 = solve(g, units, c0, part_load, params)
-    else:
-        r0 = solve_setpoint(g, units, c0, sc.setpoint, params)
-        if r0.capacity_limited:
-            warnings.append(f"the units cannot hold {sc.setpoint:g} degC even before the "
-                            f"first stop (steady full load: "
-                            f"{r0.T[:, :, 1].mean():.1f} degC)")
+    # ---- initial state: steady, doors closed (or a given uniform state) -----
     m = build_model(g, units, c0, params)
     grid, n = m.grid, m.grid.n
-    T = r0.T.reshape(-1).copy()
-    W = r0.W.reshape(-1).copy()
-    C = r0.co2.reshape(-1).copy()
-    Tm = T.copy()
     W_out, p_atm = m.W_out, c0.p
+    names = [u.name for u in g.units]
+    if sc.initial is None:
+        if part_load is not None:
+            r0 = solve(g, units, c0, part_load, params)
+        else:
+            r0 = solve_setpoint(g, units, c0, sc.setpoint, params)
+            if r0.capacity_limited:
+                warnings.append(f"the units cannot hold {sc.setpoint:g} degC even before the "
+                                f"first stop (steady full load: "
+                                f"{r0.T[:, :, 1].mean():.1f} degC)")
+        T = r0.T.reshape(-1).copy()
+        W = r0.W.reshape(-1).copy()
+        C = r0.co2.reshape(-1).copy()
+        sup = {u.name: u for u in r0.units}
+        Ts = {x: sup[x].supply_T for x in names}
+        Ws = {x: sup[x].supply_W for x in names}
+    else:
+        T = np.full(n, float(sc.initial.T_C))
+        W = np.full(n, psychro.humidity_ratio(sc.initial.T_C, sc.initial.RH, p_atm))
+        C = np.full(n, float(c0.co2_out_ppm))
+        # the unit has been off: it starts by blowing the mixed (unconditioned) air
+        Ts, Ws = {}, {}
+        for x in names:
+            rc = m.ret_cell[x]
+            r = units[x].operate(T[rc], W[rc], o.T_out, W_out, o.T_out, "ventilation", 0.0)
+            Ts[x], Ws[x] = r.supply.T_C, r.supply.W
+    Tm = T.copy()
     G_b = m.buoyancy(T)                       # overturning frozen at the initial field
     M = m.transport(G_b)
 
@@ -402,10 +434,6 @@ def simulate(g: CoachGeometry, units: dict[str, DXUnit], sc: Scenario,
               "mid-car aisle (occupied) [degC]": (grid.nx // 2, 1, 1)}
 
     # ---- units and controllers ---------------------------------------------
-    names = [u.name for u in g.units]
-    sup = {u.name: u for u in r0.units}
-    Ts = {x: sup[x].supply_T for x in names}
-    Ws = {x: sup[x].supply_W for x in names}
     ctrl: dict[str, Controller] = {}
     if controls is not None:
         for x in names:
@@ -510,6 +538,9 @@ def simulate(g: CoachGeometry, units: dict[str, DXUnit], sc: Scenario,
                     e[a] += rho * Q * wgt
 
         # ---- one implicit step to t + dt ------------------------------------
+        if refresh_buoyancy:
+            G_b = m.buoyancy(T)
+            M = m.transport(G_b)
         UA, Q0, lat, co2_src, _ = sources(occ)
         cp = 1006.0 + 1860.0 * float(W.mean())
         a = (Cm / dt) / (Cm / dt + hA) if C_int > 0 else np.zeros(n)

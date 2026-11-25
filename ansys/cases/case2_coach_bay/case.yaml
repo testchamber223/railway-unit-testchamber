@@ -49,5 +49,29 @@ meshes:      # h = (V / N)^(1/3) with V = 2.0 x 2.8 x 2.2 m3 (planned estimates)
 
 results: results/{run}_{mesh}.csv
 results_format: >-
-  One row per zone / probe: columns zone, T_C (volume-mean), plus probe rows
-  point, x_m, y_m, z_m, T_C at the UIC 553-1 measuring height (E-012).
+  One row per zone or probe, columns zone, point, x_m, y_m, z_m, T_C.
+  Zone rows: zone = a model-cell zone (see model_cells: "floor", "occupied",
+  "upper" or "<left|aisle|right>_<layer>", e.g. aisle_occupied), point empty,
+  T_C = volume mean over the bay. Probe rows: point = a name, zone empty,
+  x_m / y_m / z_m in the model_cells coordinates (e.g. at the UIC 553-1
+  measuring height E-012), T_C = the value at that point.
+
+# The zones the Fluent team reports, chosen to be exactly the cells of the
+# zonal model (core.airflow), so CFD and model compare one-to-one
+# (core.learn.scenarios.from_cfd_case).
+model_cells:
+  basis: >-
+    Cells of the zonal model: three layers (core.airflow.Z_EDGES) times the
+    left / aisle / right thirds of the interior width (core.airflow SIDES),
+    averaged along the bay.
+  coach_type: intercity_coach      # ASSUMED: 2+2 transverse seats, 8 seats in 2 m = occupancy 8; to confirm
+  bay_centre: {user_defined: 13.05, unit: m, note: "ASSUMED: mid-coach bay of intercity_coach (under its roof unit), clear of the doors; to confirm"}
+  sunny_side: left                 # ASSUMED: the side the solar load is applied to; to confirm with the Fluent set-up
+  coordinates: >-
+    x from the bay start (0 .. bay_length), y from the centre line with +y =
+    left side, z from the floor (core.coach_geometry convention).
+  layers:
+    - {name: floor,    z0: {user_defined: 0.0, unit: m, note: model cell edge (core.airflow.Z_EDGES)}, z1: {user_defined: 0.5, unit: m, note: model cell edge (core.airflow.Z_EDGES)}}
+    - {name: occupied, z0: {user_defined: 0.5, unit: m, note: model cell edge (core.airflow.Z_EDGES)}, z1: {user_defined: 1.7, unit: m, note: model cell edge (core.airflow.Z_EDGES)}}
+    - {name: upper,    z0: {user_defined: 1.7, unit: m, note: model cell edge (core.airflow.Z_EDGES)}, z1: ceiling}
+  columns: thirds

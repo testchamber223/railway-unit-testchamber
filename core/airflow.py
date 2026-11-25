@@ -282,8 +282,10 @@ def net_flows(grid: Grid, q: np.ndarray, edges) -> np.ndarray:
 # heat, moisture and CO2 sources per cell
 # --------------------------------------------------------------------------
 
-def _surface_area(grid: Grid) -> np.ndarray:
-    """Inside envelope surface (walls, roof, floor, ends) touching each cell [m2]."""
+def _surface_area(grid: Grid, end_walls: bool = True) -> np.ndarray:
+    """Inside envelope surface (walls, roof, floor, ends) touching each cell [m2].
+
+    end_walls=False for a bay with symmetry ends (CoachGeometry.ends)."""
     area = np.zeros(grid.n)
     for i in range(grid.nx):
         for j in range(3):
@@ -295,7 +297,7 @@ def _surface_area(grid: Grid) -> np.ndarray:
                     area[a] += grid.dx * grid.widths[j]                  # roof
                 if k == 0:
                     area[a] += grid.dx * grid.widths[j]                  # floor
-                if i in (0, grid.nx - 1):
+                if end_walls and i in (0, grid.nx - 1):
                     area[a] += grid.widths[j] * grid.heights[k]          # end wall
     return area
 
@@ -307,7 +309,7 @@ def _sources(g: CoachGeometry, grid: Grid, c: Conditions):
     Q = np.zeros(n)
     water = np.zeros(n)
     co2 = np.zeros(n)
-    area = _surface_area(grid)
+    area = _surface_area(grid, g.ends == "walls")
     sunny = 0 if c.sunny_side == "left" else 2
     UA[:] = c.k_value * g.envelope_area_Ae * area / area.sum()
 
@@ -489,7 +491,7 @@ def build_model(g: CoachGeometry, units: dict[str, DXUnit], c: Conditions,
             G.append(g0)
     unit_maps = {u.name: _supply_map(g, grid, {x: (m_sup[x] if x == u.name else 0.0)
                                                for x in units}, params)[0] for u in g.units}
-    area = _surface_area(grid)
+    area = _surface_area(grid, g.ends == "walls")
     return CabinModel(g, c, params, grid, edges, flows, np.array(G), vol, area, ret, exfil,
                       ret_cell, unit_maps, per_outlet, m_sup, m_fr, W_out, mass_res)
 

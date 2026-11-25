@@ -99,6 +99,33 @@ class Run(_Strict):
     parameters: dict[str, UserValue] = {}
 
 
+class ZoneLayer(_Strict):
+    """One horizontal layer of the zonal model, as the CFD must report it."""
+
+    name: Literal["floor", "occupied", "upper"]
+    z0: Ref
+    z1: Ref | Literal["ceiling"]
+    unit: Literal["m"] = "m"
+
+
+class ModelCells(_Strict):
+    """How the CFD zones map onto the cells of the zonal model (core.airflow).
+
+    Zones are the model's cells: the layers below (which must equal
+    core.airflow.Z_EDGES) times the left / aisle / right thirds of the interior
+    width (core.airflow SIDES), volume-averaged along the bay. Zone names in the
+    results are "<layer>" (whole layer) or "<side>_<layer>" (e.g. aisle_occupied).
+    """
+
+    basis: str
+    coach_type: str | None = None          # coach type the bay is cut from
+    bay_centre: Ref | None = None          # m from end A of that coach
+    sunny_side: Literal["left", "right"] = "left"
+    coordinates: str = ""                  # probe coordinate convention
+    layers: list[ZoneLayer]
+    columns: Literal["thirds"] = "thirds"
+
+
 class CaseFile(_Strict):
     case_id: str
     description: str
@@ -115,6 +142,7 @@ class CaseFile(_Strict):
     meshes: list[Mesh]
     results: str = "results/{run}_{mesh}.csv"
     results_format: str = ""
+    model_cells: ModelCells | None = None   # optional: zones = zonal-model cells
 
 
 @dataclass
@@ -203,6 +231,43 @@ def _resolve(ref, unit: str, where: str, params: dict[str, UserValue], card, reg
     return rec.value
 
 
+def _check_model_cells(mc: ModelCells, run: str, params, card, reg: Registry, status: str,
+                       problems: list[str], open_items: list[str], used: set[str],
+                       values: dict) -> None:
+    """Resolve the zone layers and the bay centre; the layers must be the model's."""
+    from core.airflow import Z_EDGES           # local: keep this module light to import
+
+    names = [layer.name for layer in mc.layers]
+    if names != ["floor", "occupied", "upper"]:
+        problems.append(f"model_cells.layers must be floor, occupied, upper (bottom up), "
+                        f"got {names}")
+        return
+    for k, layer in enumerate(mc.layers):
+        z0 = _resolve(layer.z0, layer.unit, f"{run}: model_cells.{layer.name}.z0", params,
+                      card, reg, status, problems, open_items, used)
+        z1 = (None if layer.z1 == "ceiling" else
+              _resolve(layer.z1, layer.unit, f"{run}: model_cells.{layer.name}.z1", params,
+                       card, reg, status, problems, open_items, used))
+        want0 = Z_EDGES[k]
+        want1 = Z_EDGES[k + 1] if k + 1 < len(Z_EDGES) else None
+        if z0 is not None and abs(z0 - want0) > 1e-9:
+            problems.append(f"model_cells.{layer.name}.z0 = {z0:g} m but the model cell starts "
+                            f"at {want0:g} m (core.airflow.Z_EDGES)")
+        if want1 is None and layer.z1 != "ceiling":
+            problems.append(f"model_cells.{layer.name}.z1 must be 'ceiling'")
+        elif want1 is not None and (layer.z1 == "ceiling"
+                                    or (z1 is not None and abs(z1 - want1) > 1e-9)):
+            problems.append(f"model_cells.{layer.name}.z1 must be {want1:g} m "
+                            "(core.airflow.Z_EDGES)")
+        values[f"model_cells.{layer.name}.z0"] = z0
+        if z1 is not None:
+            values[f"model_cells.{layer.name}.z1"] = z1
+    if mc.bay_centre is not None:
+        values["model_cells.bay_centre"] = _resolve(
+            mc.bay_centre, "m", f"{run}: model_cells.bay_centre", params, card, reg, status,
+            problems, open_items, used)
+
+
 def load_case(path_or_id: Path | str, evidence: Registry | None = None) -> CfdCase:
     """Load and check ansys/cases/<case_id>/case.yaml (or a path to a case.yaml)."""
     path = Path(path_or_id)
@@ -255,6 +320,9 @@ def load_case(path_or_id: Path | str, evidence: Registry | None = None) -> CfdCa
                                                       f"{run.name}: material.{mat.name}",
                                                       params, card, reg, cf.status, problems,
                                                       open_items, used)
+        if cf.model_cells is not None:
+            _check_model_cells(cf.model_cells, run.name, params, card, reg, cf.status, problems,
+                               open_items, used, values)
         resolved[run.name] = values
 
     case = CfdCase(cf, path.parent, resolved, sorted(set(open_items)), sorted(used))

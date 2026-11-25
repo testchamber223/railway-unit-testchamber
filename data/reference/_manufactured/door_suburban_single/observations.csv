@@ -1,0 +1,124 @@
+quantity,where,t,value,unit,sigma
+series,occupied mean [degC],0.0,26.402198061190163,degC,0.3
+series,door zone (occupied) [degC],0.0,26.398686700833302,degC,0.3
+series,mid-car aisle (occupied) [degC],0.0,25.086755916701353,degC,0.3
+series,occupied mean [degC],30.0,28.039989682633884,degC,0.3
+series,door zone (occupied) [degC],30.0,27.71502188340933,degC,0.3
+series,mid-car aisle (occupied) [degC],30.0,27.003172671895143,degC,0.3
+series,occupied mean [degC],60.0,27.592575495496092,degC,0.3
+series,door zone (occupied) [degC],60.0,27.593313447472756,degC,0.3
+series,mid-car aisle (occupied) [degC],60.0,27.150778161352946,degC,0.3
+series,occupied mean [degC],90.0,26.84880257708949,degC,0.3
+series,door zone (occupied) [degC],90.0,26.89838591957434,degC,0.3
+series,mid-car aisle (occupied) [degC],90.0,26.60825727061175,degC,0.3
+series,occupied mean [degC],120.0,27.480291511227517,degC,0.3
+series,door zone (occupied) [degC],120.0,27.613842506098297,degC,0.3
+series,mid-car aisle (occupied) [degC],120.0,26.975757435760332,degC,0.3
+series,occupied mean [degC],150.0,28.184931152447362,degC,0.3
+series,door zone (occupied) [degC],150.0,28.141963019992275,degC,0.3
+series,mid-car aisle (occupied) [degC],150.0,28.266794237453013,degC,0.3
+series,occupied mean [degC],180.0,27.524347538670213,degC,0.3
+series,door zone (occupied) [degC],180.0,27.03633699692192,degC,0.3
+series,mid-car aisle (occupied) [degC],180.0,27.062255264641916,degC,0.3
+series,occupied mean [degC],210.0,27.41857433630235,degC,0.3
+series,door zone (occupied) [degC],210.0,27.410944939314685,degC,0.3
+series,mid-car aisle (occupied) [degC],210.0,26.537500752141586,degC,0.3
+series,occupied mean [degC],240.0,27.279300114790566,degC,0.3
+series,door zone (occupied) [degC],240.0,27.6505384662511,degC,0.3
+series,mid-car aisle (occupied) [degC],240.0,27.389269368657715,degC,0.3
+series,occupied mean [degC],270.0,27.556062120616843,degC,0.3
+series,door zone (occupied) [degC],270.0,27.720320000789403,degC,0.3
+series,mid-car aisle (occupied) [degC],270.0,27.683283118062043,degC,0.3
+series,occupied mean [degC],300.0,26.489730200518117,degC,0.3
+series,door zone (occupied) [degC],300.0,26.38507890041991,degC,0.3
+series,mid-car aisle (occupied) [degC],300.0,26.35006458811514,degC,0.3
+series,occupied mean [degC],330.0,28.339711662779933,degC,0.3
+series,door zone (occupied) [degC],330.0,31.031440640207062,degC,0.3
+series,mid-car aisle (occupied) [degC],330.0,29.897128027697217,degC,0.3
+series,occupied mean [degC],360.0,28.34882203648149,degC,0.3
+series,door zone (occupied) [degC],360.0,30.87484249807181,degC,0.3
+series,mid-car aisle (occupied) [degC],360.0,29.59759763380237,degC,0.3
+series,occupied mean [degC],390.0,27.161924999281606,degC,0.3
+series,door zone (occupied) [degC],390.0,27.10283127542562,degC,0.3
+series,mid-car aisle (occupied) [degC],390.0,27.53390396776951,degC,0.3
+series,occupied mean [degC],420.0,27.893908585809513,degC,0.3
+series,door zone (occupied) [degC],420.0,27.605767184629318,degC,0.3
+series,mid-car aisle (occupied) [degC],420.0,26.824649385156313,degC,0.3
+series,occupied mean [degC],450.0,27.75395142404873,degC,0.3
+series,door zone (occupied) [degC],450.0,28.531336398861388,degC,0.3
+series,mid-car aisle (occupied) [degC],450.0,27.38622616434058,degC,0.3
+series,occupied mean [degC],480.0,27.48835195672714,degC,0.3
+series,door zone (occupied) [degC],480.0,27.23893527303019,degC,0.3
+series,mid-car aisle (occupied) [degC],480.0,25.8548312393158,degC,0.3
+series,occupied mean [degC],510.0,27.538255032451747,degC,0.3
+series,door zone (occupied) [degC],510.0,27.23656189100031,degC,0.3
+series,mid-car aisle (occupied) [degC],510.0,26.792429820031256,degC,0.3
+series,occupied mean [degC],540.0,28.04522519005788,degC,0.3
+series,door zone (occupied) [degC],540.0,27.943931779571056,degC,0.3
+series,mid-car aisle (occupied) [degC],540.0,27.534378785672413,degC,0.3
+series,occupied mean [degC],570.0,27.358918037390236,degC,0.3
+series,door zone (occupied) [degC],570.0,27.428728978687744,degC,0.3
+series,mid-car aisle (occupied) [degC],570.0,26.207400685644334,degC,0.3
+series,occupied mean [degC],600.0,27.029808293611268,degC,0.3
+series,door zone (occupied) [degC],600.0,26.899095068731643,degC,0.3
+series,mid-car aisle (occupied) [degC],600.0,26.575874924454528,degC,0.3
+series,occupied mean [degC],630.0,27.900545864183584,degC,0.3
+series,door zone (occupied) [degC],630.0,27.85518513951964,degC,0.3
+series,mid-car aisle (occupied) [degC],630.0,27.523282049614263,degC,0.3
+series,occupied mean [degC],660.0,28.639138837467616,degC,0.3
+series,door zone (occupied) [degC],660.0,27.502526987207474,degC,0.3
+series,mid-car aisle (occupied) [degC],660.0,28.376933014324838,degC,0.3
+series,occupied mean [degC],690.0,26.88475425540112,degC,0.3
+series,door zone (occupied) [degC],690.0,26.516016974012786,degC,0.3
+series,mid-car aisle (occupied) [degC],690.0,26.366282865648223,degC,0.3
+series,occupied mean [degC],720.0,28.00112631581504,degC,0.3
+series,door zone (occupied) [degC],720.0,27.513853793832357,degC,0.3
+series,mid-car aisle (occupied) [degC],720.0,27.348053229634353,degC,0.3
+series,occupied mean [degC],750.0,27.891563134030207,degC,0.3
+series,door zone (occupied) [degC],750.0,27.563203924423387,degC,0.3
+series,mid-car aisle (occupied) [degC],750.0,27.36789762082925,degC,0.3
+series,occupied mean [degC],780.0,26.89346252736292,degC,0.3
+series,door zone (occupied) [degC],780.0,27.1409574154456,degC,0.3
+series,mid-car aisle (occupied) [degC],780.0,26.463577550061817,degC,0.3
+series,occupied mean [degC],810.0,27.363765309848475,degC,0.3
+series,door zone (occupied) [degC],810.0,27.73450549049816,degC,0.3
+series,mid-car aisle (occupied) [degC],810.0,27.061257911040357,degC,0.3
+series,occupied mean [degC],840.0,27.643745443238053,degC,0.3
+series,door zone (occupied) [degC],840.0,28.014814305797483,degC,0.3
+series,mid-car aisle (occupied) [degC],840.0,27.620179565804648,degC,0.3
+series,occupied mean [degC],870.0,28.59026337379345,degC,0.3
+series,door zone (occupied) [degC],870.0,28.10699038034988,degC,0.3
+series,mid-car aisle (occupied) [degC],870.0,27.969012390439815,degC,0.3
+series,occupied mean [degC],900.0,27.43080624636164,degC,0.3
+series,door zone (occupied) [degC],900.0,27.135290439810795,degC,0.3
+series,mid-car aisle (occupied) [degC],900.0,26.484144455222143,degC,0.3
+series,occupied mean [degC],930.0,27.680077363203434,degC,0.3
+series,door zone (occupied) [degC],930.0,27.65157490778284,degC,0.3
+series,mid-car aisle (occupied) [degC],930.0,27.258412010708607,degC,0.3
+series,occupied mean [degC],960.0,28.026582811659353,degC,0.3
+series,door zone (occupied) [degC],960.0,28.015220311025246,degC,0.3
+series,mid-car aisle (occupied) [degC],960.0,27.4926843488827,degC,0.3
+series,occupied mean [degC],990.0,27.487788405201748,degC,0.3
+series,door zone (occupied) [degC],990.0,27.37565500363885,degC,0.3
+series,mid-car aisle (occupied) [degC],990.0,26.80309862159221,degC,0.3
+series,occupied mean [degC],1020.0,27.18656983870448,degC,0.3
+series,door zone (occupied) [degC],1020.0,27.257256377245135,degC,0.3
+series,mid-car aisle (occupied) [degC],1020.0,26.513062649160766,degC,0.3
+series,occupied mean [degC],1050.0,27.51426481447573,degC,0.3
+series,door zone (occupied) [degC],1050.0,27.51001310613048,degC,0.3
+series,mid-car aisle (occupied) [degC],1050.0,27.694135430770952,degC,0.3
+series,occupied mean [degC],1080.0,27.3837464250649,degC,0.3
+series,door zone (occupied) [degC],1080.0,28.238664409506587,degC,0.3
+series,mid-car aisle (occupied) [degC],1080.0,27.605795871882478,degC,0.3
+series,occupied mean [degC],1110.0,27.30847485189155,degC,0.3
+series,door zone (occupied) [degC],1110.0,27.197959430743015,degC,0.3
+series,mid-car aisle (occupied) [degC],1110.0,26.733064893215065,degC,0.3
+series,occupied mean [degC],1140.0,27.64280702171798,degC,0.3
+series,door zone (occupied) [degC],1140.0,27.582953362445924,degC,0.3
+series,mid-car aisle (occupied) [degC],1140.0,27.14598633172609,degC,0.3
+series,occupied mean [degC],1170.0,27.772329162670143,degC,0.3
+series,door zone (occupied) [degC],1170.0,28.306040556468975,degC,0.3
+series,mid-car aisle (occupied) [degC],1170.0,27.324517608783356,degC,0.3
+series,occupied mean [degC],1200.0,26.224969190009915,degC,0.3
+series,door zone (occupied) [degC],1200.0,26.914889009817806,degC,0.3
+series,mid-car aisle (occupied) [degC],1200.0,26.920492885603846,degC,0.3

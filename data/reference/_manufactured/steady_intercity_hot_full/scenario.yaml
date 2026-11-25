@@ -1,0 +1,35 @@
+id: steady_intercity_hot_full
+title: Intercity coach, 38 degC, sun left, full, held at 23 degC (MANUFACTURED)
+kind: steady
+status: manufactured
+source:
+  text: 'MANUFACTURED twin: model output (core.learn.predict) at a hidden parameter set plus Gaussian
+    noise with the stated sigma. Synthetic, NOT real data.'
+  references: []
+coach:
+  type: intercity_coach
+unit:
+  card: demo_roof_unit
+  pack: demo_pack
+conditions:
+  T_out:
+    user_defined: 38.0
+    unit: degC
+    note: manufactured twin input (user-defined, not real)
+  RH_out:
+    user_defined: 30.0
+    unit: '%'
+    note: manufactured twin input (user-defined, not real)
+  solar:
+    user_defined: 900.0
+    unit: W/m2
+    note: manufactured twin input (user-defined, not real)
+  sunny_side: left
+  occupancy:
+    user_defined: 1.0
+    unit: '-'
+    note: manufactured twin input (user-defined, not real)
+  setpoint:
+    user_defined: 23.0
+    unit: degC
+    note: manufactured twin input (user-defined, not real)

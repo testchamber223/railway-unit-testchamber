@@ -1,0 +1,44 @@
+note: HIDDEN TRUTH of the manufactured twins. Read only by tests; calibration must
+  never read this folder.
+seed: 20261125
+truth_fraction: 0.55
+theta:
+  c_vertical: -0.06931471805599454
+  c_floor: -1.2732875223819304
+  c_lateral: -0.9856054499301495
+  u_background: -2.744095998704042
+  c_buoyancy: -3.1877759448328007
+  jet_reach[ceiling_slots].upper: -0.6721600856579717
+  jet_reach[ceiling_slots].occupied_of_rest: 2.4755976152323154
+  jet_reach[perforated_ceiling].upper: 1.5897575547091622
+  jet_reach[perforated_ceiling].occupied_of_rest: 2.636101340004745
+  jet_reach[side_nozzles].upper: -0.8527637115739078
+  jet_reach[side_nozzles].occupied_of_rest: 0.028821295111449596
+  duct_nonuniformity[ceiling_slots]: 0.3811778614416984
+  duct_nonuniformity[perforated_ceiling]: -0.562535642008958
+  duct_nonuniformity[side_nozzles]: -2.709775216222698
+  capacity_per_m_J_K: 12.968534544146115
+  h_interior_x_area_factor: 1.88066989102054
+  door_cd: 1.3909328161835948
+  door_spread_m: -0.06931471805599454
+  supply_lag_s: 3.1088768541466703
+natural:
+  c_vertical: 0.9330329915368074
+  c_floor: 0.2799098974610422
+  c_lateral: 0.37321319661472296
+  u_background: 0.0643064077521776
+  c_buoyancy: 0.0412635413536159
+  jet_reach[ceiling_slots].upper: 0.33801333034670655
+  jet_reach[ceiling_slots].occupied_of_rest: 0.9224133177644722
+  jet_reach[perforated_ceiling].upper: 0.8305819899783092
+  jet_reach[perforated_ceiling].occupied_of_rest: 0.9331491693240123
+  jet_reach[side_nozzles].upper: 0.2988534275042563
+  jet_reach[side_nozzles].occupied_of_rest: 0.5072048250505349
+  duct_nonuniformity[ceiling_slots]: 0.5941571573511301
+  duct_nonuniformity[perforated_ceiling]: 0.3629609643232647
+  duct_nonuniformity[side_nozzles]: 0.062399001143571504
+  capacity_per_m_J_K: 428709.3850145178
+  h_interior_x_area_factor: 6.557896467035492
+  door_cd: 0.8007411201856066
+  door_spread_m: 0.9330329915368074
+  supply_lag_s: 22.39587643399476

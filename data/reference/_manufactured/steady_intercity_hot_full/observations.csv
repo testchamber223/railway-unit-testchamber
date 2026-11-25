@@ -1,0 +1,16 @@
+quantity,where,t,value,unit,sigma
+zone_mean,floor,,24.828719969201224,degC,0.2
+zone_mean,occupied,,24.025631596932133,degC,0.2
+zone_mean,upper,,24.33108344720502,degC,0.2
+zone_mean,left_occupied,,24.31142184466785,degC,0.2
+zone_mean,aisle_occupied,,24.490947632104522,degC,0.2
+zone_mean,right_occupied,,23.87358993597097,degC,0.2
+probe,"4.483,0,1.1",,24.73355713890048,degC,0.3
+probe,"13.050,0,1.1",,24.527235148030936,degC,0.3
+probe,"21.617,0,1.1",,24.774405070851053,degC,0.3
+probe,"13.050,0,0.1",,24.82465140057943,degC,0.3
+probe,"13.050,0,1.7",,24.71308079209559,degC,0.3
+metric,occupied_mean,,23.87273198665555,degC,0.2
+metric,spread,,2.3914702573518514,K,0.2
+metric,head_ankle,,-0.4798649013635715,K,0.2
+metric,warmest_occupied,,25.774647757696023,degC,0.2

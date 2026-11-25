@@ -1,0 +1,35 @@
+id: steady_metro_warm_half
+title: Metro car, 32 degC, no sun, half full, full load (MANUFACTURED)
+kind: steady
+status: manufactured
+source:
+  text: 'MANUFACTURED twin: model output (core.learn.predict) at a hidden parameter set plus Gaussian
+    noise with the stated sigma. Synthetic, NOT real data.'
+  references: []
+coach:
+  type: metro_car
+unit:
+  card: demo_roof_unit
+  pack: demo_pack
+conditions:
+  T_out:
+    user_defined: 32.0
+    unit: degC
+    note: manufactured twin input (user-defined, not real)
+  RH_out:
+    user_defined: 50.0
+    unit: '%'
+    note: manufactured twin input (user-defined, not real)
+  solar:
+    user_defined: 0.0
+    unit: W/m2
+    note: manufactured twin input (user-defined, not real)
+  sunny_side: left
+  occupancy:
+    user_defined: 0.5
+    unit: '-'
+    note: manufactured twin input (user-defined, not real)
+  part_load:
+    user_defined: 1.0
+    unit: '-'
+    note: manufactured twin input (user-defined, not real)

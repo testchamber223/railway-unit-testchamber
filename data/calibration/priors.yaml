@@ -1,0 +1,64 @@
+# Prior ranges of the tunable cell-model values and model-error sigmas
+# (core.learn.params). Read by the learning engine; NOT used by any screen.
+#
+# The typical values are NOT here: they are read from the dataclass defaults
+# (core.airflow.AirModelParams, core.transient.DynParams), so they can never
+# drift apart. Each range must contain its typical value (checked on load).
+#
+# ALL VALUES BELOW ARE USER-DEFINED ASSUMPTIONS (engineering judgement, no
+# source yet). They are listed under "Open evidence items" in docs/README.md.
+# Fractions are in (0, 1) and are tuned with a logit transform; the jet-reach
+# split (upper, occupied, floor) is tuned by stick-breaking:
+#   s1 = upper share,  s2 = occupied share of what is left below the upper layer.
+
+ranges:
+  # --- core.airflow.AirModelParams ------------------------------------------
+  c_vertical:
+    low:  {user_defined: 0.5, unit: "-", note: "ASSUMED: 1/4 of the typical 2.0 (mixing of occupied <-> upper per unit of local supply)"}
+    high: {user_defined: 6.0, unit: "-", note: "ASSUMED: 3x typical; beyond this the layers are fully mixed anyway"}
+  c_floor:
+    low:  {user_defined: 0.15, unit: "-", note: "ASSUMED: 1/4 of the typical 0.6"}
+    high: {user_defined: 2.0, unit: "-", note: "ASSUMED: about 3x typical"}
+  c_lateral:
+    low:  {user_defined: 0.2, unit: "-", note: "ASSUMED: 1/4 of the typical 0.8"}
+    high: {user_defined: 3.0, unit: "-", note: "ASSUMED: about 4x typical"}
+  u_background:
+    low:  {user_defined: 0.005, unit: m/s, note: "ASSUMED: near-still air between cells"}
+    high: {user_defined: 0.12, unit: m/s, note: "ASSUMED: 4x typical 0.03 m/s; above the 0.1-0.25 m/s comfort range only near jets"}
+  c_buoyancy:
+    low:  {user_defined: 0.02, unit: "-", note: "ASSUMED: 1/5 of the typical 0.1"}
+    high: {user_defined: 0.5, unit: "-", note: "ASSUMED: 5x typical"}
+  jet_reach.upper:            # s1, same range for every duct type
+    low:  {user_defined: 0.2, unit: "-", note: "ASSUMED: at least 1/5 of the supply stays in the upper layer"}
+    high: {user_defined: 0.9, unit: "-", note: "ASSUMED: at most 9/10 stays in the upper layer"}
+  jet_reach.occupied_of_rest: # s2, same range for every duct type
+    low:  {user_defined: 0.4, unit: "-", note: "ASSUMED: of the air reaching below 1.7 m, at least 40 % stops in the occupied layer"}
+    high: {user_defined: 0.97, unit: "-", note: "ASSUMED: at least 3 % reaches the floor layer"}
+  duct_nonuniformity:         # same range for every duct type
+    low:  {user_defined: 0.01, unit: "-", note: "ASSUMED: an almost even duct"}
+    high: {user_defined: 0.8, unit: "-", note: "ASSUMED: far outlets get about 45 % of the near-outlet flow"}
+  # --- core.transient.DynParams ---------------------------------------------
+  capacity_per_m_J_K:
+    low:  {user_defined: 50000.0, unit: J/(K.m), note: "ASSUMED: 1/4 of the typical 0.2 MJ/(K m)"}
+    high: {user_defined: 800000.0, unit: J/(K.m), note: "ASSUMED: 4x typical (heavy interior trim, seats)"}
+  h_interior_x_area_factor:   # tuned as ONE product; interior_area_factor kept at its default
+    low:  {user_defined: 4.0, unit: W/(m2.K), note: "ASSUMED: 1/3 of the typical 8 x 1.5 = 12"}
+    high: {user_defined: 30.0, unit: W/(m2.K), note: "ASSUMED: 2.5x typical"}
+  door_cd:
+    low:  {user_defined: 0.3, unit: "-", note: "ASSUMED: half the typical 0.6 (people in the doorway)"}
+    high: {user_defined: 0.9, unit: "-", note: "ASSUMED: upper end of discharge coefficients"}
+  door_spread_m:
+    low:  {user_defined: 0.5, unit: m, note: "ASSUMED: the exchange stays in the door cell"}
+    high: {user_defined: 5.0, unit: m, note: "ASSUMED: reaches about 2.5 cells each way"}
+  supply_lag_s:
+    low:  {user_defined: 10.0, unit: s, note: "ASSUMED: fast coil response"}
+    high: {user_defined: 300.0, unit: s, note: "ASSUMED: slow (large coil and duct mass)"}
+
+# Model-error sigma per observation kind: the part of a model-vs-data
+# difference that no parameter choice removes (added in quadrature to the
+# observation sigma in calibration, phase 2).
+model_error:
+  zone_mean: {user_defined: 0.5, unit: K, note: "ASSUMED: zone-mean temperature"}
+  probe:     {user_defined: 0.8, unit: K, note: "ASSUMED: point value read from the cell field (no sub-cell detail)"}
+  metric:    {user_defined: 0.5, unit: K, note: "ASSUMED: spread, head-ankle and similar differences"}
+  series:    {user_defined: 0.7, unit: K, note: "ASSUMED: time series during door events and pull-downs"}

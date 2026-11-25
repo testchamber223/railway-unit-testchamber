@@ -847,6 +847,95 @@ Rules the screens follow:
 - `tests/test_ui_pages.py` opens every screen with Streamlit's AppTest and runs
   the seven tests through the Run screen.
 
+## Learning engine: foundation
+
+`core/learn/` will calibrate the cell model (`core.airflow` + `core.transient`)
+against reference data. Phase 1 builds the foundation only: **nothing is
+calibrated yet, and no screen uses it.** Calibrated values will reach the
+screens only through saved calibrations (phases 2 and 3). `core/rom.py` is a
+separate tool that calibrates the multi-zone coach, and it is unchanged.
+
+- **Parameters** (`core/learn/params.py`): there are 19 tunable values. They
+  are read from `AirModelParams` and `DynParams` (never copied), so the
+  dataclass defaults are the typical values:
+  - c_vertical, c_floor, c_lateral, u_background and c_buoyancy;
+  - jet reach per duct type, as a stick-breaking pair (upper share, then the
+    occupied share of the rest);
+  - duct non-uniformity per duct type;
+  - capacity per metre;
+  - h_interior × interior_area_factor, tuned as **one** product with the split
+    kept;
+  - door_cd, door_spread_m and supply_lag_s.
+
+  Positive values use a log transform and fractions use a logit.
+  `to_vector`, `from_vector` (built with `dataclasses.replace` and new dicts),
+  `typical()`, `bounds()` and `parameter_table()` are provided. The typical
+  vector gives back the defaults bit for bit. Prior ranges and model-error
+  sigmas are in `data/calibration/priors.yaml`; they are all user-defined, see
+  "Open evidence items".
+- **Reference scenarios** (`core/learn/scenarios.py`): each scenario lives in
+  `data/reference/<id>/` as `scenario.yaml` plus `observations.csv`. There are
+  three kinds: steady, door_event and pulldown. Each has a status
+  (manufactured, cfd or measured) and a source. The coach is a type, a recipe
+  or a **bay**; the unit is a card or a **prescribed supply**.
+  - Every input is an evidence ID or `{user_defined, unit, note}`. Units are
+    converted explicitly; for example, passengers become a fraction of the
+    design passengers.
+  - The loader refuses: unknown keys, unit mismatches, bare numbers, `param:`
+    and `card:` references, observations without sigma, and cfd or measured
+    data without a source.
+  - Observation rows are `quantity` (zone_mean, probe, metric or series),
+    `where`, `t`, `value`, `unit` and `sigma`.
+- **CFD Case 2 → scenario** (`from_cfd_case(case, run)`): this refuses a case
+  that is not `done`.
+  - The observations are the fine-mesh values, and sigma is the GCI band
+    (`validation.gci`) from the three meshes.
+  - Where convergence is oscillatory or the GCI fails, sigma is the largest
+    mesh difference and the row is flagged.
+  - The Case 2 case file now has an optional `model_cells` field: the zones
+    are the model's cells (floor 0–0.5 m, occupied 0.5–1.7 m, upper to the
+    ceiling, times the left, aisle and right thirds), the coach type and the
+    bay centre. The loader checks that the layers equal `core.airflow.Z_EDGES`.
+    Cases without the field load as before.
+- **Bay geometry**: `core.coach_geometry.build_bay(type, x_centre, length)`
+  cuts a 2 m slice with symmetry ends.
+  - No new equations are needed. A new `CoachGeometry.ends` option
+    (`"walls"` by default, `"symmetry"` for a bay) drops the end walls from
+    the envelope and the end cells.
+  - Outlets are merged over the bay, so the duct non-uniformity has no effect
+    inside it.
+  - There are no doors. The bay has its own return grille, and its share of
+    the supply comes from a `PrescribedSupplyUnit` (`core/learn/supply.py`).
+- **Transient options**:
+  - `Scenario.initial = {T_C, RH}` (default None, which keeps today's steady
+    start) starts the air and the interior mass uniform, with CO2 at the
+    outside level.
+  - `simulate(..., refresh_buoyancy=True)` (default off, allowed only with
+    `initial`) recomputes the buoyant overturning every step.
+  - A test checks that existing results equal the values from the code before
+    this phase.
+- **Prediction** (`core/learn/predict.py`): one value per observation row.
+  - Steady scenarios: zone means and probes come from the cell field
+    (`core.cellfield.sample`), and metrics are occupied mean, spread,
+    head − ankle (E-130/E-128) and others.
+  - Time runs: series are interpolated to the observation times.
+  - `predict_many` runs in parallel worker processes with one BLAS thread
+    each.
+- **Manufactured twins**: `python -m core.learn.make_twins` writes 9 scenarios
+  (399 observations) to `data/reference/_manufactured/`, all labelled
+  **MANUFACTURED: synthetic, not real data**:
+  - six steady scenarios (metro, suburban and intercity; 28–40 °C, with and
+    without sun, 30–100 % occupancy; held or at fixed part load) with zone
+    means, probes, spread and head − ankle;
+  - one door opening and two metro stops;
+  - a pull-down from a 45 °C soak.
+
+  The values come from a hidden parameter set (inside the priors, 55 % of the
+  way from typical to a bound) plus Gaussian noise of the stated sigma. The
+  hidden truth and the noise-free values are in `_manufactured/_truth/`, which
+  only the tests read. One evaluation of all twins takes about 10 s with 8
+  worker processes and about 17 s in one process (this PC, Nov 2026).
+
 ## Known limitations
 
 1. **No latent degradation**: moisture held on the wet coil is not
@@ -1100,3 +1189,24 @@ and control type) are reported by `UnitCard.report()`.
 |---|---|---|---|---|---|
 | E-134 | Lagrangian time scale of the air particles (3D view) | 1.0 s | assumption | - | typical room-air value; affects only how wiggly a particle path looks, not where the air goes over times much longer than T_L |
 | E-136 | Air change effectiveness definition | tau_n / mean age in the breathing zone | standard | ANSI/ASHRAE Standard 129-1997 (RA 2002) | definition read from a secondary source (DesignBuilder documentation); confirm against the standard text |
+
+**Learning engine priors (data/calibration/priors.yaml): all user-defined, no source yet**
+
+| Item | Value | Status | What is open |
+|---|---|---|---|
+| Prior range c_vertical | 0.5 .. 6 (typical 2.0) | user-defined | engineering judgement; to replace with CFD / test evidence |
+| Prior range c_floor | 0.15 .. 2 (typical 0.6) | user-defined | as above |
+| Prior range c_lateral | 0.2 .. 3 (typical 0.8) | user-defined | as above |
+| Prior range u_background | 0.005 .. 0.12 m/s (typical 0.03) | user-defined | as above |
+| Prior range c_buoyancy | 0.02 .. 0.5 (typical 0.1) | user-defined | as above |
+| Prior range jet reach, upper share (all duct types) | 0.2 .. 0.9 | user-defined | as above |
+| Prior range jet reach, occupied share of the rest (all duct types) | 0.4 .. 0.97 | user-defined | as above |
+| Prior range duct non-uniformity (all duct types) | 0.01 .. 0.8 | user-defined | as above |
+| Prior range capacity per metre | 0.05 .. 0.8 MJ/(K m) (typical 0.2) | user-defined | as above; E-040 (reference coach heat capacity) would anchor it |
+| Prior range h_interior x interior_area_factor | 4 .. 30 W/(m2 K) (typical 12) | user-defined | as above |
+| Prior range door_cd | 0.3 .. 0.9 (typical 0.6) | user-defined | as above |
+| Prior range door_spread_m | 0.5 .. 5 m (typical 2) | user-defined | as above |
+| Prior range supply_lag_s | 10 .. 300 s (typical 60) | user-defined | as above |
+| Model-error sigma: zone mean / probe / metric / series | 0.5 / 0.8 / 0.5 / 0.7 K | user-defined | to revisit after the first CFD and test comparisons |
+| Manufactured-twin noise sigma: zone / probe / metric / series | 0.2 / 0.3 / 0.2 / 0.3 K | user-defined | synthetic data only (core/learn/make_twins.py) |
+| Case 2 model_cells: coach type, bay centre, sunny side | intercity_coach, 13.05 m, left | assumption | Fluent team to confirm (ansys/cases/case2_coach_bay/case.yaml) |
