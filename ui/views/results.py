@@ -152,6 +152,15 @@ def render() -> None:
               kit.chip(res.run_at.replace("T", " "), mono=True)])
     kit.tiles([{"l": v, "v": n.get(v, 0), "tone": TILE[v][0], "n": TILE[v][1]} for v in ORDER])
 
+    saved = state.last_saved() or {}
+    if saved.get("id"):
+        kit.note(f"Kept in <b>History</b> as run <b>#{saved['id']}</b> "
+                 f"({escape(saved.get('where', ''))}).", "pass", "check")
+    elif saved.get("error"):
+        kit.note(f"<b>Not kept in History:</b> {escape(saved['error'])}", "warn")
+    elif saved.get("skipped"):
+        kit.note(f"Not kept in History: {escape(saved['skipped'])}.", "ice")
+
     if res.assumed:
         kit.note(f"<b>{len(res.assumed)} inputs are assumed</b> (or come from an uploaded card). "
                  "The verdicts show what would happen <i>if</i> those values are right; they are not "

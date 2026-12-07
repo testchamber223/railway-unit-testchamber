@@ -29,8 +29,8 @@ if str(ROOT) not in sys.path:          # so "import core..." works under streaml
 import streamlit as st  # noqa: E402
 
 from ui import kit, models  # noqa: E402
-from ui.views import (airflow_view, designer, home, inputs, results, sensors_view,  # noqa: E402
-                      stops_view, view3d)
+from ui.views import (airflow_view, designer, history, home, inputs, results,  # noqa: E402
+                      sensors_view, stops_view, view3d)
 
 HERE = Path(__file__).parent
 st.set_page_config(page_title="Railway HVAC · virtual test facility",
@@ -48,6 +48,7 @@ pages = {
     "stops": st.Page(stops_view.render, title="Doors & stops", url_path="stops"),
     "sensors": st.Page(sensors_view.render, title="Sensors", url_path="sensors"),
     "view3d": st.Page(view3d.render, title="3D air", url_path="view3d"),
+    "history": st.Page(history.render, title="History", url_path="history"),
 }
 st.session_state["pages"] = pages
 

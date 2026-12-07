@@ -20,7 +20,8 @@ from core.suite import STANDARD_NAMES, SUITES, UNIT_TESTS
 from ui import fmt, kit, state
 
 KEEP = "session"
-SOURCES = {"project": "Project card", "upload": "Upload a .yaml", "designer": "From the coach designer"}
+SOURCES = {"project": "Project card", "library": "Team library", "upload": "Upload a .yaml",
+           "designer": "From the coach designer"}
 TEMPLATES = {"coach": "data/coaches/_template.yaml", "unit": "a card in data/units/"}
 
 
@@ -44,16 +45,65 @@ def _status_counts(card) -> dict[str, int]:
     return n
 
 
+def _library_picker(kind: str, title: str):
+    """A card saved in the team library (History database), any version."""
+    eng, where, err = state.history()
+    if eng is None:
+        kit.note(f"<b>The team library is unavailable</b> ({escape(where)}): {escape(err or '')}",
+                 "fail")
+        return None
+    from store import history as h
+    recs = h.latest_cards(eng, kind)
+    if not recs:
+        kit.note("Nothing in the team library yet. Upload a card and press <b>Save to the team "
+                 "library</b>, or run a test: every run keeps its cards here.", "ice")
+        return None
+    by_id = {r.card_id: r for r in recs}
+    cid = st.selectbox(f"{title} card", list(by_id), format_func=lambda i: by_id[i].name,
+                       key=f"run_{kind}_lib", persist_state=KEEP, label_visibility="collapsed")
+    versions = h.card_versions(eng, kind, cid)
+    rec = st.selectbox("Version", versions, format_func=lambda r: (
+        f"v{r.version} · {r.uploaded_by} · {r.uploaded_at:%Y-%m-%d %H:%M}"
+        + (" (newest)" if r is versions[0] else "")), key=f"run_{kind}_libv_{cid}")
+    try:
+        card = h.load_card_model(rec)
+    except Exception as exc:
+        kit.note(f"<b>This saved card no longer loads.</b> {escape(str(exc))}", "fail")
+        return None
+    st.session_state[f"run_{kind}_text"] = rec.yaml_text
+    return card
+
+
+def _save_upload(kind: str, card, text: str) -> None:
+    """Button that keeps an uploaded card in the team library as its next version."""
+    if not state.user_name():
+        kit.note("Type your name (above the Run button) to save this card to the team library.",
+                 "ice")
+        return
+    if st.button("Save to the team library", key=f"run_{kind}_save", icon=":material/save:"):
+        eng, where, err = state.history()
+        if eng is None:
+            kit.note(f"<b>Not saved</b> ({escape(where)}): {escape(err or '')}", "fail")
+            return
+        from store import history as h
+        rec = h.save_card(eng, card, state.user_name(), yaml_text=text)
+        kit.note(f"Saved as <b>{escape(rec.label)}</b> ({escape(where)}). Identical content is "
+                 "never stored twice.", "pass")
+
+
 def _card_picker(kind: str, title: str):
     """Source switch + picker/uploader for one card; returns the card or None."""
-    options = ["project", "upload"]
+    options = ["project", "library", "upload"]
     if kind == "coach" and "designer_card" in st.session_state:
         options.insert(0, "designer")
     src = st.segmented_control(f"{title} source", options, format_func=SOURCES.get, required=True,
                                default=options[0], key=f"run_{kind}_src", persist_state=KEEP,
                                label_visibility="collapsed")
+    st.session_state[f"run_{kind}_text"] = None
     if src == "designer":
         return st.session_state["designer_card"]
+    if src == "library":
+        return _library_picker(kind, title)
     if src == "project":
         names = _names(kind)
         ids = list(names)
@@ -62,7 +112,9 @@ def _card_picker(kind: str, title: str):
                                format_func=names.get, key=f"run_{kind}_id", persist_state=KEEP,
                                label_visibility="collapsed")
         try:
-            return state.load_card(kind, card_id)
+            card = state.load_card(kind, card_id)
+            st.session_state[f"run_{kind}_text"] = state.card_file_text(kind, card_id)
+            return card
         except Exception as exc:   # a broken card file: show why, keep the page alive
             kit.note(f"<b>This card does not load.</b> {escape(str(exc))}", "fail")
             return None
@@ -76,6 +128,9 @@ def _card_picker(kind: str, title: str):
         kit.note("<b>The card was refused:</b>" + "".join(f"<br>· {escape(p)}" for p in problems),
                  "fail")
         return None
+    text = up.getvalue().decode("utf-8")
+    st.session_state[f"run_{kind}_text"] = text
+    _save_upload(kind, card, text)
     return card
 
 
@@ -179,11 +234,27 @@ def render() -> None:
         ])
 
     st.write("")
+    name_col, where_col = st.columns([1, 2], gap="large", vertical_alignment="bottom")
+    with name_col:
+        st.text_input("Your name", key="user_name", persist_state=KEEP, max_chars=60,
+                      placeholder="e.g. Mouayad", help="Saved with the run, so the team can "
+                      "find it again in History.")
+    with where_col:
+        _, where, err = state.history()
+        if err:
+            kit.note(f"<b>History is unavailable</b> ({escape(where)}): {escape(err)}. "
+                     "The tests still run; the run is just not kept.", "warn")
+        elif state.user_name():
+            kit.note(f"This run will be kept in <b>History</b>: {escape(where)}.", "pass")
+        else:
+            kit.note("Type your name to keep this run in <b>History</b>.", "ice")
     go = st.button(f"Run the {n_run} tests" if ready else "Run the tests", type="primary",
                    disabled=not ready, width="stretch", icon=":material/play_arrow:")
     if go:
         with st.spinner("Running the virtual chamber…"):
-            state.run(coach, unit, chosen, None if pack == "none" else pack)
+            state.run(coach, unit, chosen, None if pack == "none" else pack,
+                      coach_text=st.session_state.get("run_coach_text"),
+                      unit_text=st.session_state.get("run_unit_text"))
         st.switch_page(st.session_state["pages"]["results"])
     if not chosen:
         kit.note("Tick at least one standard.", "warn")

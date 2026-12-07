@@ -36,3 +36,7 @@ _fluent_runs/
 
 # test-suite outputs (regenerate with python -m core.suite)
 results/
+
+# History database: the local fallback file and the database password
+_local/
+.streamlit/secrets.toml

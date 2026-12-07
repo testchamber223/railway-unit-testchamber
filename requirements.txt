@@ -9,3 +9,5 @@ pytest
 jupyter
 pyyaml
 streamlit>=1.67     # the interface uses widget state that survives a screen switch
+sqlalchemy>=2.0       # History: saved runs and cards (store/)
+psycopg[binary]>=3.1  # History: talks to the team Postgres database (Supabase)

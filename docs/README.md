@@ -936,6 +936,54 @@ separate tool that calibrates the multi-zone coach, and it is unchanged.
   only the tests read. One evaluation of all twins takes about 10 s with 8
   worker processes and about 17 s in one process (this PC, Nov 2026).
 
+## History: saved runs and the team card library (store/)
+
+Every test run made in the interface can be kept, with exactly what produced
+it, so the team can find it again, run it again or compare it with another run.
+
+**Where it is kept.** `store/db.py` connects to the team Postgres database
+(Supabase) when `.streamlit/secrets.toml` (or the Secrets box of Streamlit
+Community Cloud) has a `[database]` section; see
+`.streamlit/secrets.example.toml`. Without it, history goes to a local file,
+`_local/history.db`, so the software works offline. Both files are git-ignored.
+The tables are created on Postgres by `store/migrations/001_history.sql`
+(applied to the team project on 7 Dec 2026); the local file gets the same
+tables automatically.
+
+**What is stored** (`store/history.py`):
+
+| Table | One row per | Holds |
+|---|---|---|
+| `cards` | version of a coach or unit card | kind, card id, version, name, the YAML text, content fingerprint (sha256), who saved it, when |
+| `runs` | test run | who, when, title, the coach and unit card versions, standards, assumption pack (name and file text), sensors, git commit of the software, sha256 of `evidence/evidence.csv`, verdict counts |
+| `run_results` | test inside a run | test, standard, verdict, key result, reason, number of assumed inputs, full detail text |
+
+Rules that keep it traceable:
+
+- A saved card version can never be edited (a database trigger refuses it).
+  Changed content becomes the next version; identical content (same fields,
+  whatever the comments) re-uses the existing version.
+- A run points at the exact card versions it used. The History screen warns
+  when `evidence.csv` or the assumption pack has changed since a run, because
+  running it again would then use today's files.
+- Saving never blocks a test: without a name, or with the database
+  unreachable, the run still happens and the Results screen says why it was
+  not kept.
+- Row level security is on and the Supabase Data API is off: only the
+  software, with the database password, reads or writes.
+
+**In the interface.** "Run a test" has a *Your name* box and a third card
+source, *Team library* (any saved version). An uploaded card can be saved to
+the library with *Save to the team library*. The *History* screen lists runs
+(filter by person, search by coach, unit or title), opens one (tests, card
+versions, software version, full detail), runs it again from its saved cards,
+downloads the cards, and compares two runs test by test and field by field.
+
+Verification: `tests/test_store.py` (versions, no-edit trigger, round trip of
+a real suite run, filters, compare, cascade delete, settings, migration file
+in step with the table definitions). The same code was also checked against a
+local Postgres 16 set up with the migration file.
+
 ## Known limitations
 
 1. **No latent degradation**: moisture held on the wet coil is not
